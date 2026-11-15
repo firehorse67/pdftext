@@ -1586,7 +1586,7 @@ export interface SavePdfNotesOptions {
   burnVisiblePinBadges?: boolean;
 }
 
-function rgbArrayToHex(colorArr: PDFArray | undefined, fallback = '#00bd00'): string {
+function rgbArrayToHex(colorArr: PDFArray | undefined, fallback = '#aaff7f'): string {
   if (!colorArr || colorArr.size() < 3) return fallback;
   const c0 = colorArr.get(0);
   const c1 = colorArr.get(1);
@@ -1610,6 +1610,28 @@ function decodePdfTextField(obj: unknown): string {
     return obj.decodeText();
   }
   return '';
+}
+
+function toPdfDateString(isoOrRaw?: string): string {
+  const trimmed = (isoOrRaw || '').trim();
+  if (/^D:\d{8}/.test(trimmed)) return trimmed;
+  const dt = trimmed ? new Date(trimmed) : new Date();
+  const safe = Number.isNaN(dt.getTime()) ? new Date() : dt;
+  const pad2 = (n: number) => String(n).padStart(2, '0');
+  return (
+    `D:${safe.getUTCFullYear()}${pad2(safe.getUTCMonth() + 1)}${pad2(safe.getUTCDate())}` +
+    `${pad2(safe.getUTCHours())}${pad2(safe.getUTCMinutes())}${pad2(safe.getUTCSeconds())}Z`
+  );
+}
+
+function fromPdfDateString(raw: string): string {
+  const trimmed = raw.trim();
+  const match = /^D:(\d{4})(\d{2})(\d{2})(\d{2})?(\d{2})?(\d{2})?/.exec(trimmed);
+  if (match) {
+    const [, y, m, d, hh = '00', mm = '00', ss = '00'] = match;
+    return `${y}-${m}-${d}T${hh}:${mm}:${ss}.000Z`;
+  }
+  return trimmed;
 }
 
 /**
@@ -1654,8 +1676,8 @@ export async function extractPdfNotes(
       const title =
         decodePdfTextField(doc.context.lookup(dict.get(PDFName.of('Subj')))) ||
         `Note on Page ${pageNumber}`;
-      const createdAt =
-        decodePdfTextField(doc.context.lookup(dict.get(PDFName.of('M')))) || '';
+      const rawDate = decodePdfTextField(doc.context.lookup(dict.get(PDFName.of('M'))));
+      const createdAt = rawDate ? fromPdfDateString(rawDate) : '';
       const id =
         decodePdfTextField(doc.context.lookup(dict.get(PDFName.of('NM')))) ||
         `pdf-annot-${pageNumber}-${j}`;
@@ -1748,35 +1770,88 @@ export async function savePdfWithNotes(
       const y2 = Math.max(28, Math.min(Math.max(28, pageH - 6), pageH - note.yFromTopPt));
       const x2 = x1 + 22;
       const y1 = y2 - 22;
-      const { r, g, b } = parseHexColor(note.colorHex || '#00bd00');
+      const { r, g, b } = parseHexColor(note.colorHex || '#aaff7f');
+      const pdfDate = toPdfDateString(note.createdAt);
+
+      const borderR = Math.max(0, r * 0.55);
+      const borderG = Math.max(0, g * 0.55);
+      const borderB = Math.max(0, b * 0.55);
+      const apContent = [
+        'q',
+        '1 w',
+        '1 J',
+        '1 j',
+        `${r.toFixed(3)} ${g.toFixed(3)} ${b.toFixed(3)} rg`,
+        `${borderR.toFixed(3)} ${borderG.toFixed(3)} ${borderB.toFixed(3)} RG`,
+        '2 6 18 14 re',
+        'B',
+        '6 6 m',
+        '5 2 l',
+        '10 6 l',
+        'B',
+        '0.22 0.26 0.22 RG',
+        '1.15 w',
+        '5.5 16 m 16.5 16 l S',
+        '5.5 13 m 16.5 13 l S',
+        '5.5 10 m 13 10 l S',
+        'Q',
+      ].join('\n');
+      const apStream = doc.context.flateStream(apContent, {
+        Type: 'XObject',
+        Subtype: 'Form',
+        FormType: 1,
+        BBox: [0, 0, 22, 22],
+        Resources: doc.context.obj({}),
+      });
+      const apStreamRef = doc.context.register(apStream);
 
       const annotDict = doc.context.obj({
         Type: PDFName.of('Annot'),
         Subtype: PDFName.of('Text'),
+        P: page.ref,
         Rect: [x1, y1, x2, y2],
         Contents: PDFHexString.fromText(note.contents),
         T: PDFHexString.fromText(note.author || 'Reader'),
         Subj: PDFHexString.fromText(note.title || `Note #${noteIndex}`),
         Name: PDFName.of('Comment'),
         C: [r, g, b],
-        F: 28,
+        CA: 0.95,
+        F: 4,
         Open: false,
-        M: PDFString.of(note.createdAt || new Date().toISOString()),
+        CreationDate: PDFString.of(pdfDate),
+        M: PDFString.of(pdfDate),
         NM: PDFString.of(note.id),
+        AP: doc.context.obj({ N: apStreamRef }),
       });
 
       const annotRef = doc.context.register(annotDict);
+      const popX1 = Math.min(Math.max(12, x2 + 6), Math.max(12, pageW - 190));
+      const popY2 = Math.max(90, y2);
+      const popupDict = doc.context.obj({
+        Type: PDFName.of('Annot'),
+        Subtype: PDFName.of('Popup'),
+        Parent: annotRef,
+        Rect: [popX1, popY2 - 80, Math.min(pageW - 6, popX1 + 180), popY2],
+        Open: false,
+        F: 28,
+      });
+      const popupRef = doc.context.register(popupDict);
+      annotDict.set(PDFName.of('Popup'), popupRef);
+
       nextAnnots.push(annotRef);
+      nextAnnots.push(popupRef);
 
       if (options.burnVisiblePinBadges) {
         const label = String(noteIndex);
+        const isLight = r * 0.299 + g * 0.587 + b * 0.114 > 0.6;
+        const ink = isLight ? rgb(0.12, 0.16, 0.12) : rgb(1, 1, 1);
         page.drawRectangle({
           x: x1,
           y: y1 + 3,
           width: 16,
           height: 16,
           color: rgb(r, g, b),
-          borderColor: rgb(1, 1, 1),
+          borderColor: ink,
           borderWidth: 1,
         });
         const labelW = helveticaBold.widthOfTextAtSize(label, 9);
@@ -1785,7 +1860,7 @@ export async function savePdfWithNotes(
           y: y1 + 7.5,
           size: 9,
           font: helveticaBold,
-          color: rgb(1, 1, 1),
+          color: ink,
         });
       }
     }

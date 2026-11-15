@@ -11,6 +11,8 @@ import {
   MessageSquareText,
   MousePointer,
   PanelLeft,
+  PanelRightClose,
+  PanelRightOpen,
   RotateCcw,
   ScrollText,
   Search,
@@ -64,11 +66,20 @@ interface WindowWithLaunchQueue extends Window {
 
 const ZOOM_LEVELS = [75, 100, 125, 150, 175];
 const NOTE_SWATCHES = [
-  { hex: '#00bd00', label: 'Green' },
-  { hex: '#f59e0b', label: 'Amber' },
-  { hex: '#dc2626', label: 'Red' },
-  { hex: '#475569', label: 'Slate' },
+  { hex: '#aaff7f', label: 'Soft Green' },
+  { hex: '#fef08a', label: 'Soft Yellow' },
+  { hex: '#fecaca', label: 'Soft Coral' },
+  { hex: '#cbd5e1', label: 'Soft Slate' },
 ];
+
+function isLightHex(hex: string): boolean {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return false;
+  const r = Number.parseInt(clean.slice(0, 2), 16) / 255;
+  const g = Number.parseInt(clean.slice(2, 4), 16) / 255;
+  const b = Number.parseInt(clean.slice(4, 6), 16) / 255;
+  return r * 0.299 + g * 0.587 + b * 0.114 > 0.6;
+}
 
 export function PdfNotesPage() {
   const authorInputRef = useRef<HTMLTextAreaElement>(null);
@@ -84,6 +95,13 @@ export function PdfNotesPage() {
   const [layoutMode, setLayoutMode] = useState<LayoutMode>('continuous');
   const [zoomPct, setZoomPct] = useState(100);
   const [showThumbnails, setShowThumbnails] = useState(false);
+  const [showNotesPanel, setShowNotesPanel] = useState(() => {
+    try {
+      return localStorage.getItem('pdftext_notes_sidebar_open') !== '0';
+    } catch {
+      return true;
+    }
+  });
   const [thumbnails, setThumbnails] = useState<PdfPageThumbnail[]>([]);
   const [isLoadingThumbs, setIsLoadingThumbs] = useState(false);
 
@@ -98,12 +116,20 @@ export function PdfNotesPage() {
       return 'Reader';
     }
   });
-  const [defaultColorHex, setDefaultColorHex] = useState('#00bd00');
+  const [defaultColorHex, setDefaultColorHex] = useState('#aaff7f');
   const [burnBadges, setBurnBadges] = useState(false);
 
   const [isSaving, setIsSaving] = useState(false);
   const [resultBytes, setResultBytes] = useState<Uint8Array | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('pdftext_notes_sidebar_open', showNotesPanel ? '1' : '0');
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [showNotesPanel]);
 
   useEffect(() => {
     try {
@@ -202,7 +228,7 @@ export function PdfNotesPage() {
     }
     let cancelled = false;
     setIsRenderingPage(true);
-    const renderWidth = Math.round(760 * (zoomPct / 100));
+    const renderWidth = Math.round((showNotesPanel ? 760 : 1040) * (zoomPct / 100));
     void renderPdfPagePreview(loadedDoc.buffer, selectedPage, renderWidth)
       .then((preview) => {
         if (!cancelled) setSinglePreview(preview);
@@ -216,7 +242,7 @@ export function PdfNotesPage() {
     return () => {
       cancelled = true;
     };
-  }, [loadedDoc, selectedPage, layoutMode, zoomPct]);
+  }, [loadedDoc, selectedPage, layoutMode, zoomPct, showNotesPanel]);
 
   useEffect(() => {
     if (!loadedDoc || !showThumbnails || thumbnails.length > 0 || isLoadingThumbs) return;
@@ -321,6 +347,7 @@ export function PdfNotesPage() {
       };
       setNotes((prev) => [...prev, newNote]);
       setSelectedNoteId(newNote.id);
+      setShowNotesPanel(true);
       setResultBytes(null);
       setTimeout(() => authorInputRef.current?.focus(), 0);
     },
@@ -367,7 +394,14 @@ export function PdfNotesPage() {
     );
   };
 
-  const stageWidthPx = Math.round(620 * (zoomPct / 100));
+  const stageWidthPx = Math.round((showNotesPanel ? 620 : 880) * (zoomPct / 100));
+  const gridColsClass = showThumbnails
+    ? showNotesPanel
+      ? 'lg:grid-cols-[170px_minmax(0,1fr)_330px]'
+      : 'lg:grid-cols-[170px_minmax(0,1fr)]'
+    : showNotesPanel
+      ? 'lg:grid-cols-[minmax(0,1fr)_340px]'
+      : 'grid-cols-1';
 
   return (
     <OrganizeToolShell
@@ -497,6 +531,29 @@ export function PdfNotesPage() {
                 Pages
               </button>
 
+              {/* Notes Sidebar Toggle */}
+              <button
+                type="button"
+                onClick={() => setShowNotesPanel((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+                  showNotesPanel
+                    ? 'border-brand-border bg-brand-light text-brand-dark'
+                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                {showNotesPanel ? (
+                  <>
+                    <PanelRightClose className="h-3.5 w-3.5" />
+                    Hide Sidebar
+                  </>
+                ) : (
+                  <>
+                    <PanelRightOpen className="h-3.5 w-3.5" />
+                    Notes ({notes.length})
+                  </>
+                )}
+              </button>
+
               {/* Zoom */}
               <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-1.5 py-1">
                 <button
@@ -619,13 +676,7 @@ export function PdfNotesPage() {
           </div>
 
           {/* Main Workspace Grid */}
-          <div
-            className={`grid gap-5 ${
-              showThumbnails
-                ? 'lg:grid-cols-[170px_minmax(0,1fr)_330px]'
-                : 'lg:grid-cols-[minmax(0,1fr)_340px]'
-            }`}
-          >
+          <div className={`grid gap-5 ${gridColsClass}`}>
             {/* Optional Thumbnails Rail */}
             {showThumbnails && (
               <aside className="max-h-[760px] space-y-2 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-2.5">
@@ -688,6 +739,30 @@ export function PdfNotesPage() {
 
             {/* Document Stage */}
             <div className="max-h-[780px] overflow-auto rounded-xl border border-slate-200 bg-slate-100 p-4">
+              {!showNotesPanel && (
+                <div className="sticky top-0 z-30 mb-3 flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setViewerMode('add-note');
+                      setShowNotesPanel(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-brand-border bg-white/95 px-2.5 py-1.5 text-xs font-semibold text-brand-dark shadow-xs backdrop-blur-xs hover:bg-brand-light"
+                  >
+                    <MessageSquarePlus className="h-3.5 w-3.5" />
+                    Add Note
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowNotesPanel(true)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white/95 px-2.5 py-1.5 text-xs font-semibold text-slate-700 shadow-xs backdrop-blur-xs hover:bg-slate-50"
+                  >
+                    <PanelRightOpen className="h-3.5 w-3.5 text-brand" />
+                    Show Notes ({notes.length})
+                  </button>
+                </div>
+              )}
+
               {viewerMode === 'add-note' && (
                 <div className="mb-3 rounded-lg border border-brand-border bg-brand-light px-3 py-2 text-xs font-medium text-brand-dark">
                   Click anywhere on a PDF page below to drop a sticky note pin.
@@ -712,7 +787,10 @@ export function PdfNotesPage() {
                       pageNotes={notes.filter((n) => n.pageNumber === selectedPage)}
                       noteNumberById={noteNumberById}
                       selectedNoteId={selectedNoteId}
-                      onSelectNote={setSelectedNoteId}
+                      onSelectNote={(id) => {
+                        setSelectedNoteId(id);
+                        setShowNotesPanel(true);
+                      }}
                       onAddNote={(xPt, yFromTopPt) => addNoteAtPagePoint(selectedPage, xPt, yFromTopPt)}
                     />
                   )}
@@ -726,6 +804,7 @@ export function PdfNotesPage() {
                       pageMeta={pageMeta}
                       zoomPct={zoomPct}
                       stageWidthPx={stageWidthPx}
+                      showNotesPanel={showNotesPanel}
                       viewerMode={viewerMode}
                       pageNotes={notes.filter((n) => n.pageNumber === pageMeta.pageNumber)}
                       noteNumberById={noteNumberById}
@@ -733,7 +812,10 @@ export function PdfNotesPage() {
                       setRef={(el) => {
                         pageRefs.current[pageMeta.pageNumber] = el;
                       }}
-                      onSelectNote={setSelectedNoteId}
+                      onSelectNote={(id) => {
+                        setSelectedNoteId(id);
+                        setShowNotesPanel(true);
+                      }}
                       onAddNote={(xPt, yFromTopPt) =>
                         addNoteAtPagePoint(pageMeta.pageNumber, xPt, yFromTopPt)
                       }
@@ -744,28 +826,40 @@ export function PdfNotesPage() {
             </div>
 
             {/* Right Sticky Notes Panel & Export */}
-            <aside className="flex max-h-[780px] flex-col gap-3">
-              {/* New Note Settings */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5">
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-bold tracking-wider text-slate-500 uppercase">
-                    Note Settings
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    {NOTE_SWATCHES.map((s) => (
+            {showNotesPanel && (
+              <aside className="flex max-h-[780px] flex-col gap-3">
+                {/* New Note Settings */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold tracking-wider text-slate-500 uppercase">
+                      Note Settings
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5">
+                        {NOTE_SWATCHES.map((s) => (
+                          <button
+                            key={s.hex}
+                            type="button"
+                            onClick={() => setDefaultColorHex(s.hex)}
+                            aria-label={`${s.label} pin color`}
+                            className={`h-5 w-5 rounded-full border-2 ${
+                              defaultColorHex === s.hex ? 'border-slate-900 scale-110' : 'border-slate-300 shadow-xs'
+                            }`}
+                            style={{ backgroundColor: s.hex }}
+                          />
+                        ))}
+                      </div>
                       <button
-                        key={s.hex}
                         type="button"
-                        onClick={() => setDefaultColorHex(s.hex)}
-                        aria-label={`${s.label} pin color`}
-                        className={`h-5 w-5 rounded-full border-2 ${
-                          defaultColorHex === s.hex ? 'border-slate-900 scale-110' : 'border-white shadow-xs'
-                        }`}
-                        style={{ backgroundColor: s.hex }}
-                      />
-                    ))}
+                        onClick={() => setShowNotesPanel(false)}
+                        title="Collapse notes sidebar to view full width"
+                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                      >
+                        <PanelRightClose className="h-3.5 w-3.5" />
+                        Hide
+                      </button>
+                    </div>
                   </div>
-                </div>
                 <input
                   type="text"
                   value={defaultAuthor}
@@ -879,8 +973,12 @@ export function PdfNotesPage() {
                             <div className="flex items-center justify-between gap-2">
                               <span className="inline-flex items-center gap-1.5 truncate text-xs font-bold text-slate-900">
                                 <span
-                                  className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
-                                  style={{ backgroundColor: note.colorHex || '#00bd00' }}
+                                  className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold ${
+                                    isLightHex(note.colorHex || '#aaff7f')
+                                      ? 'border-slate-700 text-slate-900'
+                                      : 'border-transparent text-white'
+                                  }`}
+                                  style={{ backgroundColor: note.colorHex || '#aaff7f' }}
                                 >
                                   {idx + 1}
                                 </span>
@@ -956,7 +1054,8 @@ export function PdfNotesPage() {
                   </button>
                 </div>
               </div>
-            </aside>
+              </aside>
+            )}
           </div>
 
           {resultBytes && (
@@ -1051,6 +1150,8 @@ function InteractiveViewerPage({
         const topPct = (note.yFromTopPt / Math.max(1, heightPt)) * 100;
         const isSelected = note.id === selectedNoteId;
         const badgeNum = noteNumberById.get(note.id) ?? 1;
+        const pinHex = note.colorHex || '#aaff7f';
+        const lightPin = isLightHex(pinHex);
 
         return (
           <div
@@ -1067,10 +1168,10 @@ function InteractiveViewerPage({
                 onSelectNote(note.id);
               }}
               title={note.title || `Note #${badgeNum}`}
-              className={`flex h-6 w-6 items-center justify-center rounded-full border-2 border-white text-[11px] font-extrabold text-white shadow-md transition hover:scale-110 ${
-                isSelected ? 'ring-2 ring-slate-900 scale-110' : ''
-              }`}
-              style={{ backgroundColor: note.colorHex || '#00bd00' }}
+              className={`flex h-6 w-6 items-center justify-center rounded-full border-2 text-[11px] font-extrabold shadow-md transition hover:scale-110 ${
+                lightPin ? 'border-slate-800 text-slate-900' : 'border-white text-white'
+              } ${isSelected ? 'ring-2 ring-slate-900 scale-110' : ''}`}
+              style={{ backgroundColor: pinHex }}
             >
               {badgeNum}
             </button>
@@ -1100,6 +1201,7 @@ function ContinuousPageCard({
   pageMeta,
   zoomPct,
   stageWidthPx,
+  showNotesPanel,
   viewerMode,
   pageNotes,
   noteNumberById,
@@ -1112,6 +1214,7 @@ function ContinuousPageCard({
   pageMeta: ExtractedPageLayout;
   zoomPct: number;
   stageWidthPx: number;
+  showNotesPanel: boolean;
   viewerMode: ViewerMode;
   pageNotes: PdfNoteItem[];
   noteNumberById: Map<string, number>;
@@ -1147,14 +1250,14 @@ function ContinuousPageCard({
   useEffect(() => {
     if (!isVisible) return;
     let cancelled = false;
-    const renderWidth = Math.round(760 * (zoomPct / 100));
+    const renderWidth = Math.round((showNotesPanel ? 760 : 1040) * (zoomPct / 100));
     void renderPdfPagePreview(buffer, pageMeta.pageNumber, renderWidth).then((res) => {
       if (!cancelled) setPreview(res);
     });
     return () => {
       cancelled = true;
     };
-  }, [buffer, pageMeta.pageNumber, isVisible, zoomPct]);
+  }, [buffer, pageMeta.pageNumber, isVisible, zoomPct, showNotesPanel]);
 
   const aspectHeightPx = Math.round(
     stageWidthPx * (pageMeta.height / Math.max(1, pageMeta.width)),

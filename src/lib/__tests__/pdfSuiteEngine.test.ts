@@ -1,4 +1,4 @@
-import { PDFArray, PDFDocument, PDFName, StandardFonts } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFName, StandardFonts } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import {
   addPageNumbersToPdf,
@@ -355,7 +355,7 @@ describe('pdfSuiteEngine', () => {
           author: 'Reviewer A',
           title: 'Verify budget table',
           contents: 'Check Q3 total against appendix.',
-          colorHex: '#facc15',
+          colorHex: '#aaff7f',
           createdAt: '2026-11-15T10:00:00.000Z',
         },
         {
@@ -366,7 +366,7 @@ describe('pdfSuiteEngine', () => {
           author: 'Reviewer B',
           title: 'Sign-off needed',
           contents: 'Confirm legal clause wording before release.',
-          colorHex: '#22c55e',
+          colorHex: '#fef08a',
           createdAt: '2026-11-15T10:05:00.000Z',
         },
       ],
@@ -377,8 +377,13 @@ describe('pdfSuiteEngine', () => {
     const reloaded = await PDFDocument.load(saved);
     const p1Annots = reloaded.getPage(0).node.lookup(PDFName.of('Annots'), PDFArray);
     const p2Annots = reloaded.getPage(1).node.lookup(PDFName.of('Annots'), PDFArray);
-    expect(p1Annots?.size()).toBeGreaterThanOrEqual(1);
-    expect(p2Annots?.size()).toBeGreaterThanOrEqual(1);
+    expect(p1Annots?.size()).toBeGreaterThanOrEqual(2);
+    expect(p2Annots?.size()).toBeGreaterThanOrEqual(2);
+
+    const p1FirstAnnot = reloaded.context.lookup(p1Annots!.get(0), PDFDict);
+    expect(p1FirstAnnot.get(PDFName.of('Subtype'))).toEqual(PDFName.of('Text'));
+    expect(p1FirstAnnot.get(PDFName.of('AP'))).toBeDefined();
+    expect(p1FirstAnnot.get(PDFName.of('Popup'))).toBeDefined();
 
     const extracted = await extractPdfNotes(saved);
     expect(extracted).toHaveLength(2);
@@ -387,8 +392,10 @@ describe('pdfSuiteEngine', () => {
       author: 'Reviewer A',
       title: 'Verify budget table',
       contents: 'Check Q3 total against appendix.',
+      colorHex: '#aaff7f',
       isExistingPdfAnnot: true,
     });
+    expect(extracted[0].createdAt).toContain('2026-11-15');
     expect(extracted[0].xPt).toBeCloseTo(120, 0);
     expect(extracted[0].yFromTopPt).toBeCloseTo(180, 0);
 
@@ -397,6 +404,7 @@ describe('pdfSuiteEngine', () => {
       author: 'Reviewer B',
       title: 'Sign-off needed',
       contents: 'Confirm legal clause wording before release.',
+      colorHex: '#fef08a',
       isExistingPdfAnnot: true,
     });
     expect(extracted[1].xPt).toBeCloseTo(260, 0);
@@ -404,6 +412,7 @@ describe('pdfSuiteEngine', () => {
 
     const mdDigest = formatPdfNotesDigest('report.pdf', extracted, 'md');
     expect(mdDigest).toContain('# PDF Notes — report.pdf');
+    expect(mdDigest).toContain('*Reviewer A • 2026-11-15*');
     expect(mdDigest).toContain('## Page 1');
     expect(mdDigest).toContain('Verify budget table');
     expect(mdDigest).toContain('Check Q3 total against appendix.');
