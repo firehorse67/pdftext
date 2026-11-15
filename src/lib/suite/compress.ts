@@ -1,5 +1,6 @@
 /** Compress PDF: lossless structural rebuild and in-browser raster compression. */
-import { PDFDocument } from '@cantoo/pdf-lib';
+import { PDFDocument, PDFName } from '@cantoo/pdf-lib';
+import { assertNotEncrypted, removeUnreachableObjects } from '../pdfStructure';
 import { ImageInputItem, imagesToPdfBuffer, renderPdfPagesToImages } from './images';
 import { clearPdfMetadata, toUint8Array } from './shared';
 
@@ -27,25 +28,20 @@ export async function compressPdfBuffer(
 ): Promise<CompressPdfResult> {
   const raw = toUint8Array(buffer);
   const originalBytes = raw.byteLength;
-  const src = await PDFDocument.load(raw, { ignoreEncryption: true });
-  const rebuilt = await PDFDocument.create();
-  const pageIndices = src.getPageIndices();
-  const copiedPages = await rebuilt.copyPages(src, pageIndices);
-  for (const page of copiedPages) {
-    rebuilt.addPage(page);
-  }
+  // Work on the document itself (not a page copy), so bookmarks, forms, attachments and
+  // metadata survive. Re-saving collapses incremental updates; unreachable objects are dropped.
+  const doc = await PDFDocument.load(raw, { ignoreEncryption: true, updateMetadata: false });
+  assertNotEncrypted(doc);
 
   if (options.stripMetadata) {
-    clearPdfMetadata(rebuilt);
-  } else {
-    const title = src.getTitle();
-    const author = src.getAuthor();
-    if (title) rebuilt.setTitle(title);
-    if (author) rebuilt.setAuthor(author);
+    clearPdfMetadata(doc);
+    doc.catalog.delete(PDFName.of('Metadata')); // XMP copy of the same metadata
   }
+  removeUnreachableObjects(doc);
 
-  const bytes = await rebuilt.save({
+  const bytes = await doc.save({
     useObjectStreams: true,
+    updateFieldAppearances: false,
     objectsPerTick: options.level === 'maximum' ? 80 : 50,
   });
 
@@ -59,7 +55,7 @@ export async function compressPdfBuffer(
     compressedBytes,
     savedBytes,
     savedPercentage,
-    pageCount: copiedPages.length,
+    pageCount: doc.getPageCount(),
   };
 }
 

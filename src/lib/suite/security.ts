@@ -313,10 +313,10 @@ export async function unlockPdfBuffer(
     return deriveStreamXor(encryptedPayload, pwd, salt);
   }
 
-  const unlockedDoc = await PDFDocument.create();
-  const copied = await unlockedDoc.copyPages(doc, doc.getPageIndices());
-  for (const page of copied) {
-    unlockedDoc.addPage(page);
-  }
-  return unlockedDoc.save();
+  // Not encrypted: drop PDFtext's "metadata shield" permission markers, keep everything else.
+  const keywords = (doc.getKeywords() ?? '')
+    .split(/\s+/)
+    .filter((word) => word && !word.startsWith('pdftext-shield:'));
+  doc.setKeywords(keywords);
+  return doc.save({ updateFieldAppearances: false });
 }

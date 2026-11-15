@@ -1,4 +1,13 @@
-import { PDFDocument, degrees } from '@cantoo/pdf-lib';
+import {
+  PDFDict,
+  PDFDocument,
+  PDFName,
+  PDFNumber,
+  PDFPageLeaf,
+  PDFRef,
+  degrees,
+} from '@cantoo/pdf-lib';
+import { assertNotEncrypted, clearReferencesTo, removeUnreachableObjects } from './pdfStructure';
 
 export type SplitMode = 'extract-single' | 'split-ranges' | 'every-page';
 
@@ -265,8 +274,12 @@ export async function rearrangePdfPages(
     throw new Error('Keep at least one page before saving your rearranged PDF.');
   }
 
-  const src = await PDFDocument.load(buffer, { ignoreEncryption: true });
-  const totalPages = src.getPageCount();
+  // Reorder pages inside the original document, so bookmarks, forms, attachments and metadata
+  // survive (copying pages into a new document would drop them).
+  const doc = await PDFDocument.load(buffer, { ignoreEncryption: true, updateMetadata: false });
+  assertNotEncrypted(doc);
+  const originalPages = doc.getPages();
+  const totalPages = originalPages.length;
 
   for (const spec of pageSpec) {
     if (
@@ -280,21 +293,50 @@ export async function rearrangePdfPages(
     }
   }
 
-  const outDoc = await PDFDocument.create();
-  const indices = pageSpec.map((spec) => spec.originalPageNumber - 1);
-  const copiedPages = await outDoc.copyPages(src, indices);
-
-  for (let i = 0; i < copiedPages.length; i++) {
-    const copiedPage = copiedPages[i];
-    const delta = pageSpec[i].rotationDelta ?? 0;
-    if (delta !== 0) {
-      const currentAngle = copiedPage.getRotation().angle;
-      copiedPage.setRotation(degrees(normalizeRotationDelta(currentAngle, delta)));
-    }
-    outDoc.addPage(copiedPage);
+  const used = new Set<number>();
+  const finalPages = [];
+  for (const spec of pageSpec) {
+    const index = spec.originalPageNumber - 1;
+    // A page listed twice is duplicated; the same page object can't sit in the tree twice.
+    const page = used.has(index) ? (await doc.copyPages(doc, [index]))[0] : originalPages[index];
+    used.add(index);
+    finalPages.push({ page, delta: spec.rotationDelta ?? 0 });
   }
 
-  return outDoc.save();
+  // Rebuild the page tree as a single flat list under the root Pages node. Attributes pages
+  // inherit from intermediate tree nodes (resources, page boxes, rotation) are copied onto each
+  // page first, since those nodes are dropped.
+  const rootRef = doc.catalog.get(PDFName.of('Pages'));
+  if (!(rootRef instanceof PDFRef)) throw new Error('This PDF has an invalid page tree.');
+  const root = doc.context.lookup(rootRef, PDFDict);
+  for (const { page } of finalPages) {
+    for (const key of PDFPageLeaf.InheritableEntries) {
+      const name = PDFName.of(key);
+      if (!page.node.has(name)) {
+        const inherited = page.node.getInheritableAttribute(name);
+        if (inherited) page.node.set(name, inherited);
+      }
+    }
+    page.node.setParent(rootRef);
+  }
+  root.set(PDFName.of('Kids'), doc.context.obj(finalPages.map(({ page }) => page.ref)));
+  root.set(PDFName.of('Count'), PDFNumber.of(finalPages.length));
+
+  for (const { page, delta } of finalPages) {
+    if (delta !== 0) {
+      page.setRotation(degrees(normalizeRotationDelta(page.getRotation().angle, delta)));
+    }
+  }
+
+  // Bookmarks, links and named destinations pointing at deleted pages would otherwise keep
+  // those pages (and their content) inside the file.
+  const deleted = new Set(
+    originalPages.filter((_, index) => !used.has(index)).map((page) => page.ref),
+  );
+  clearReferencesTo(doc, deleted);
+  removeUnreachableObjects(doc);
+
+  return doc.save({ updateFieldAppearances: false });
 }
 
 const CRC32_TABLE = (() => {
