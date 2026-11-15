@@ -12,13 +12,8 @@ import {
   Trash2,
 } from 'lucide-react';
 import { OrganizeToolShell, PdfDropzone } from '../components/OrganizeToolShell';
-import { getPdfPageCount } from '../lib/pdfOrganizeEngine';
-import {
-  flattenPdfPagesInBrowser,
-  redactPdfBuffer,
-  type RedactPdfResult,
-  type RedactionBox,
-} from '../lib/pdfSuiteEngine';
+import { getPdfPageCount, redactPdfBuffer } from '../lib/engineClient';
+import { flattenPdfPagesInBrowser, type RedactPdfResult, type RedactionBox } from '../lib/pdfSuiteEngine';
 import {
   deriveOutputFileName,
   formatBytes,

@@ -9,15 +9,16 @@ import {
   Search,
 } from 'lucide-react';
 import { OrganizeToolShell, PdfDropzone } from '../components/OrganizeToolShell';
-import { getPdfPageCount, parsePageRangeGroups } from '../lib/pdfOrganizeEngine';
-import { extractDocumentLayout, formatExtractedLayout } from '../lib/pdfToTextEngine';
+import { extractDocumentLayout, getPdfPageCount } from '../lib/engineClient';
+import { parsePageRangeGroups } from '../lib/pdfOrganizeEngine';
+import { formatExtractedLayout } from '../lib/pdfToTextEngine';
 import {
   deriveOutputFileName,
   formatBytes,
   readSinglePdfFile,
   triggerBlobDownload,
 } from '../lib/pdfThumbnails';
-import { pdfjsLib } from '../lib/pdfWorker';
+import { openPdfDocument } from '../lib/pdfWorker';
 import { generateSamplePdfBytes } from '../lib/samplePdfGenerator';
 
 interface LoadedOcrDoc {
@@ -95,10 +96,7 @@ export function OcrPdfPage() {
       const worker = await createWorker(language);
 
       try {
-        const loadingTask = pdfjsLib.getDocument({
-          data: new Uint8Array(loadedDoc.buffer.slice(0)),
-          verbosity: 0,
-        });
+        const loadingTask = openPdfDocument(new Uint8Array(loadedDoc.buffer.slice(0)));
         const pdf = await loadingTask.promise;
         const pageTexts: string[] = [];
 
@@ -125,7 +123,7 @@ export function OcrPdfPage() {
             pageTexts.push(`--- Page ${pageNum} ---\n\n${cleaned || '[No text recognized]'}`);
           }
         } finally {
-          await pdf.destroy();
+          await loadingTask.destroy();
         }
 
         setOcrText(pageTexts.join('\n\n'));

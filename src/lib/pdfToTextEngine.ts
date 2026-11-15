@@ -1,5 +1,5 @@
 import type { TextItem } from 'pdfjs-dist/types/src/display/api';
-import { pdfjsLib } from './pdfWorker';
+import { openPdfDocument, pdfjsLib } from './pdfWorker';
 
 export type OutputTextFormat = 'txt' | 'md';
 export type ChunkSplitMode = 'headings' | 'tokens';
@@ -270,10 +270,7 @@ export async function extractDocumentLayout(
   onProgress?: (page: number, total: number) => void,
 ): Promise<ExtractedDocumentLayout> {
   const dataCopy = new Uint8Array(fileBuffer.slice(0));
-  const loadingTask = pdfjsLib.getDocument({
-    data: dataCopy,
-    verbosity: 0,
-  });
+  const loadingTask = openPdfDocument(dataCopy);
   const pdf = await loadingTask.promise;
   const totalPages = pdf.numPages;
   const pages: ExtractedPageLayout[] = [];
@@ -355,7 +352,7 @@ export async function extractDocumentLayout(
       });
     }
   } finally {
-    await pdf.destroy();
+    await loadingTask.destroy();
   }
 
   return { totalPages, pages };

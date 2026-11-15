@@ -1,13 +1,13 @@
 import { useCallback, useState } from 'react';
 import { CheckCircle2, Download, Eraser, Loader2, RotateCcw } from 'lucide-react';
 import { OrganizeToolShell, PdfDropzone } from '../components/OrganizeToolShell';
-import { getPdfPageCount } from '../lib/pdfOrganizeEngine';
 import {
   applyWatermarkToPdf,
+  extractDocumentLayout,
+  getPdfPageCount,
   removeWatermarkFromPdf,
-  type RemoveWatermarkResult,
-} from '../lib/pdfSuiteEngine';
-import { extractDocumentLayout } from '../lib/pdfToTextEngine';
+} from '../lib/engineClient';
+import { type RemoveWatermarkResult } from '../lib/pdfSuiteEngine';
 import {
   deriveOutputFileName,
   formatBytes,

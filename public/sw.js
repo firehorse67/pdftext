@@ -1,4 +1,11 @@
-const CACHE_VERSION = 'pdftext-offline-v6';
+// Replaced at build time (see precacheManifestPlugin in vite.config.ts) with every hashed
+// asset in dist/ and a version derived from them, so each build installs a fresh cache
+// without manual CACHE_VERSION bumps, and every tool works offline after the first visit.
+const BUILD_MANIFEST = /*__PRECACHE_MANIFEST__*/ { version: 'dev', assets: [] };
+const CACHE_VERSION = `pdftext-offline-${BUILD_MANIFEST.version}`;
+// The local server sends `Vary: Origin`, and module imports carry an Origin header that the
+// precache requests did not, so cached files would never match without ignoreVary.
+const MATCH_OPTIONS = { ignoreVary: true };
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -16,7 +23,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_VERSION)
-      .then((cache) => cache.addAll(APP_SHELL))
+      .then((cache) => cache.addAll([...APP_SHELL, ...BUILD_MANIFEST.assets]))
       .then(() => self.skipWaiting()),
   );
 });
@@ -57,16 +64,34 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_VERSION).then((cache) => cache.put(event.request, clone));
           return response;
         })
-        .catch(() => caches.match('/index.html')),
+        .catch(() => caches.match('/index.html', MATCH_OPTIONS)),
     );
     return;
   }
 
-  // Network-first for same-origin app assets so local updates take effect immediately,
+  // Hashed build assets never change, so serve them cache-first (they were precached at install).
+  if (isSameOrigin && url.pathname.startsWith('/assets/')) {
+    event.respondWith(
+      caches.match(event.request, MATCH_OPTIONS).then(
+        (cached) =>
+          cached ||
+          fetch(event.request).then((response) => {
+            if (response && response.status === 200) {
+              const clone = response.clone();
+              caches.open(CACHE_VERSION).then((cache) => cache.put(event.request, clone));
+            }
+            return response;
+          }),
+      ),
+    );
+    return;
+  }
+
+  // Network-first for other same-origin app files so local updates take effect immediately,
   // falling back to cache offline; cache-first for large Tesseract language downloads.
   if (isTesseractAsset) {
     event.respondWith(
-      caches.match(event.request).then((cached) => {
+      caches.match(event.request, MATCH_OPTIONS).then((cached) => {
         if (cached) return cached;
         return fetch(event.request).then((response) => {
           if (response && response.status === 200) {
@@ -89,6 +114,6 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(event.request)),
+      .catch(() => caches.match(event.request, MATCH_OPTIONS)),
   );
 });

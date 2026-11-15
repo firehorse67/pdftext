@@ -12,7 +12,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { OrganizeToolShell, PdfDropzone } from '../components/OrganizeToolShell';
-import { getPdfPageCount, mergePdfBuffers } from '../lib/pdfOrganizeEngine';
+import { getPdfPageCount, mergePdfBuffers } from '../lib/engineClient';
 import { formatBytes, triggerBlobDownload } from '../lib/pdfThumbnails';
 import { generateSamplePdfBytes } from '../lib/samplePdfGenerator';
 

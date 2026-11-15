@@ -5,7 +5,8 @@ import {
   PageThumbnailGraphic,
   PdfDropzone,
 } from '../components/OrganizeToolShell';
-import { applyWatermarkToPdf, type WatermarkPosition } from '../lib/pdfSuiteEngine';
+import { applyWatermarkToPdf } from '../lib/engineClient';
+import { type WatermarkPosition } from '../lib/pdfSuiteEngine';
 import {
   deriveOutputFileName,
   formatBytes,

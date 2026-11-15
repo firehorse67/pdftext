@@ -1,13 +1,8 @@
 import { useCallback, useState } from 'react';
 import { CheckCircle2, Download, KeyRound, Loader2, RotateCcw, Unlock } from 'lucide-react';
 import { OrganizeToolShell, PdfDropzone } from '../components/OrganizeToolShell';
-import { getPdfPageCount } from '../lib/pdfOrganizeEngine';
-import {
-  inspectPdfSecurity,
-  protectPdfBuffer,
-  unlockPdfBuffer,
-  type PdfSecurityInfo,
-} from '../lib/pdfSuiteEngine';
+import { getPdfPageCount, inspectPdfSecurity, protectPdfBuffer, unlockPdfBuffer } from '../lib/engineClient';
+import { type PdfSecurityInfo } from '../lib/pdfSuiteEngine';
 import {
   deriveOutputFileName,
   formatBytes,
@@ -95,7 +90,7 @@ export function UnlockPdfPage() {
   return (
     <OrganizeToolShell
       title="Unlock PDF"
-      description="Decrypt standard password-protected PDFs (/Encrypt) or legacy PDFTEXT lock files into a clean unrestricted PDF locally."
+      description="Decrypt password-protected PDFs (AES-256, AES-128 or RC4) or legacy PDFTEXT lock files into a clean, unrestricted PDF locally."
       iconName="Unlock"
       categoryLabel="Security"
       error={error}
@@ -138,6 +133,7 @@ export function UnlockPdfPage() {
                   : loadedDoc.security.isEncryptedOrRestricted
                     ? 'Owner permission restrictions detected'
                     : 'Standard unrestricted PDF structure'}
+                {loadedDoc.security.encryptionLabel && ` (${loadedDoc.security.encryptionLabel})`}
               </div>
             </div>
             <button

@@ -22,6 +22,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { extractDocumentLayout } from '../lib/engineClient';
 import { buildZipArchive } from '../lib/pdfOrganizeEngine';
 import {
   formatBytes,
@@ -32,7 +33,6 @@ import {
 import {
   DEFAULT_PDF_TO_TEXT_OPTIONS,
   detectRepeatedMidPageBanners,
-  extractDocumentLayout,
   formatExtractedLayout,
   splitExtractedTextIntoChunks,
   type ChunkSplitMode,
