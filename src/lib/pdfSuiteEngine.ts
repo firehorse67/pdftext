@@ -1,0 +1,1222 @@
+import {
+  PDFArray,
+  PDFDocument,
+  PDFName,
+  PDFRawStream,
+  PDFRef,
+  StandardFonts,
+  decodePDFRawStream,
+  degrees,
+  rgb,
+} from 'pdf-lib';
+import { extractDocumentLayout } from './pdfToTextEngine';
+import { pdfjsLib } from './pdfWorker';
+
+export type PageNumberPosition =
+  | 'bottom-center'
+  | 'bottom-right'
+  | 'bottom-left'
+  | 'top-center'
+  | 'top-right'
+  | 'top-left';
+
+export type PageNumberFormat = 'n' | 'page-n' | 'n-of-total' | 'page-n-of-total';
+
+export interface PageNumberOptions {
+  position: PageNumberPosition;
+  format: PageNumberFormat;
+  startNumber: number;
+  fontSize: number;
+  marginPt: number;
+  skipFirstPage?: boolean;
+}
+
+export interface CompressPdfOptions {
+  level: 'lossless' | 'balanced' | 'maximum';
+  stripMetadata: boolean;
+}
+
+export interface CompressPdfResult {
+  bytes: Uint8Array;
+  originalBytes: number;
+  compressedBytes: number;
+  savedBytes: number;
+  savedPercentage: number;
+  pageCount: number;
+}
+
+export interface PdfToImagesOptions {
+  format: 'png' | 'jpeg';
+  scale: number;
+  jpegQuality: number;
+  baseFileName?: string;
+}
+
+export interface RenderedPdfImage {
+  pageNumber: number;
+  fileName: string;
+  bytes: Uint8Array;
+  dataUrl: string;
+  width: number;
+  height: number;
+  mimeType: 'image/png' | 'image/jpeg';
+}
+
+export interface ImageInputItem {
+  name: string;
+  bytes: Uint8Array;
+  mimeType: 'image/png' | 'image/jpeg';
+}
+
+export interface ImagesToPdfOptions {
+  pageSize: 'fit' | 'a4' | 'letter';
+  orientation: 'auto' | 'portrait' | 'landscape';
+  marginPt: number;
+}
+
+export type WatermarkPosition =
+  | 'center-diagonal'
+  | 'tiled'
+  | 'top-center'
+  | 'bottom-center';
+
+export interface WatermarkOptions {
+  text: string;
+  opacity: number;
+  fontSize: number;
+  rotationDeg: number;
+  position: WatermarkPosition;
+  colorHex: string;
+  logoPngBytes?: Uint8Array;
+}
+
+export interface RemoveWatermarkOptions {
+  targetText?: string;
+  removeAnnotations: boolean;
+}
+
+export interface RemoveWatermarkResult {
+  bytes: Uint8Array;
+  removedAnnotations: number;
+  cleanedPages: number;
+}
+
+export type SignaturePosition =
+  | 'bottom-right'
+  | 'bottom-left'
+  | 'bottom-center'
+  | 'center'
+  | 'top-right';
+
+export interface SignPdfOptions {
+  pageNumber: number; // 1-based, or 0 for all pages
+  signaturePngBytes: Uint8Array;
+  position: SignaturePosition;
+  widthPt: number;
+  signerName?: string;
+  includeDate?: boolean;
+  customXRatio?: number;
+  customYRatio?: number;
+}
+
+export interface ProtectPdfOptions {
+  userPassword: string;
+  ownerPassword?: string;
+  allowPrinting: boolean;
+  allowCopying: boolean;
+  scrubMetadata: boolean;
+  mode?: 'lock-cover' | 'metadata-shield';
+}
+
+export interface PdfSecurityInfo {
+  isPdfTextLocked: boolean;
+  isEncryptedOrRestricted: boolean;
+  allowPrinting: boolean;
+  allowCopying: boolean;
+}
+
+export interface RedactionBox {
+  pageNumber: number; // 1-based
+  xPt: number;
+  yPt: number;
+  widthPt: number;
+  heightPt: number;
+}
+
+export interface RedactPdfOptions {
+  searchTerms: string[];
+  manualBoxes?: RedactionBox[];
+  scrubMetadata: boolean;
+}
+
+export interface RedactPdfResult {
+  bytes: Uint8Array;
+  redactedCount: number;
+  affectedPages: number[];
+}
+
+function toUint8Array(input: ArrayBuffer | Uint8Array): Uint8Array {
+  return input instanceof Uint8Array ? input : new Uint8Array(input);
+}
+
+function toArrayBuffer(input: ArrayBuffer | Uint8Array): ArrayBuffer {
+  if (input instanceof ArrayBuffer) return input.slice(0);
+  const copy = new Uint8Array(input.byteLength);
+  copy.set(input);
+  return copy.buffer;
+}
+
+function sanitizeBaseName(baseFileName?: string): string {
+  const cleaned = (baseFileName ?? 'document').replace(/\.pdf$/i, '').trim();
+  return cleaned || 'document';
+}
+
+function clearPdfMetadata(doc: PDFDocument): void {
+  doc.setTitle('');
+  doc.setAuthor('');
+  doc.setSubject('');
+  doc.setKeywords([]);
+  doc.setProducer('');
+  doc.setCreator('');
+}
+
+function parseHexColor(colorHex: string): { r: number; g: number; b: number } {
+  const cleaned = colorHex.replace('#', '').trim();
+  if (/^[0-9a-fA-F]{6}$/.test(cleaned)) {
+    return {
+      r: parseInt(cleaned.slice(0, 2), 16) / 255,
+      g: parseInt(cleaned.slice(2, 4), 16) / 255,
+      b: parseInt(cleaned.slice(4, 6), 16) / 255,
+    };
+  }
+  return { r: 0.45, g: 0.5, b: 0.56 };
+}
+
+export function formatPageNumberLabel(
+  pageNumber: number,
+  totalPages: number,
+  format: PageNumberFormat,
+): string {
+  switch (format) {
+    case 'page-n':
+      return `Page ${pageNumber}`;
+    case 'n-of-total':
+      return `${pageNumber} / ${totalPages}`;
+    case 'page-n-of-total':
+      return `Page ${pageNumber} of ${totalPages}`;
+    case 'n':
+    default:
+      return `${pageNumber}`;
+  }
+}
+
+/**
+ * Draws formatted page numbers onto every target page of a PDF document.
+ */
+export async function addPageNumbersToPdf(
+  buffer: ArrayBuffer | Uint8Array,
+  options: PageNumberOptions,
+): Promise<Uint8Array> {
+  const doc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const pages = doc.getPages();
+  const pageCount = pages.length;
+  const fontSize = Math.max(6, Math.min(48, options.fontSize || 11));
+  const margin = Math.max(8, Math.min(144, options.marginPt || 24));
+  const totalDisplayed = Math.max(1, options.startNumber + pageCount - 1);
+
+  for (let i = 0; i < pageCount; i++) {
+    if (options.skipFirstPage && i === 0) continue;
+
+    const page = pages[i];
+    const { width, height } = page.getSize();
+    const displayNum = options.startNumber + i;
+    const label = formatPageNumberLabel(displayNum, totalDisplayed, options.format);
+    const textWidth = font.widthOfTextAtSize(label, fontSize);
+
+    let x = width / 2 - textWidth / 2;
+    if (options.position.endsWith('-left')) {
+      x = margin;
+    } else if (options.position.endsWith('-right')) {
+      x = Math.max(margin, width - margin - textWidth);
+    }
+
+    const y = options.position.startsWith('top-')
+      ? Math.max(margin, height - margin - fontSize)
+      : margin;
+
+    page.drawText(label, {
+      x,
+      y,
+      size: fontSize,
+      font,
+      color: rgb(0.15, 0.2, 0.28),
+    });
+  }
+
+  return doc.save();
+}
+
+/**
+ * Rebuilds a clean PDF structure to eliminate incremental-update bloat, orphaned objects,
+ * and optional document metadata while preserving crisp vector text and pages.
+ */
+export async function compressPdfBuffer(
+  buffer: ArrayBuffer | Uint8Array,
+  options: CompressPdfOptions,
+): Promise<CompressPdfResult> {
+  const raw = toUint8Array(buffer);
+  const originalBytes = raw.byteLength;
+  const src = await PDFDocument.load(raw, { ignoreEncryption: true });
+  const rebuilt = await PDFDocument.create();
+  const pageIndices = src.getPageIndices();
+  const copiedPages = await rebuilt.copyPages(src, pageIndices);
+  for (const page of copiedPages) {
+    rebuilt.addPage(page);
+  }
+
+  if (options.stripMetadata) {
+    clearPdfMetadata(rebuilt);
+  } else {
+    const title = src.getTitle();
+    const author = src.getAuthor();
+    if (title) rebuilt.setTitle(title);
+    if (author) rebuilt.setAuthor(author);
+  }
+
+  const bytes = await rebuilt.save({
+    useObjectStreams: true,
+    objectsPerTick: options.level === 'maximum' ? 80 : 50,
+  });
+
+  const compressedBytes = bytes.byteLength;
+  const savedBytes = Math.max(0, originalBytes - compressedBytes);
+  const savedPercentage =
+    originalBytes > 0 ? Math.round((savedBytes / originalBytes) * 100) : 0;
+
+  return {
+    bytes,
+    originalBytes,
+    compressedBytes,
+    savedBytes,
+    savedPercentage,
+    pageCount: copiedPages.length,
+  };
+}
+
+function dataUrlToUint8Array(dataUrl: string): Uint8Array {
+  const commaIdx = dataUrl.indexOf(',');
+  const base64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+/**
+ * Renders every PDF page to PNG or JPEG images in the browser using PDF.js + `<canvas>`.
+ */
+export async function renderPdfPagesToImages(
+  buffer: ArrayBuffer | Uint8Array,
+  options: PdfToImagesOptions,
+  onProgress?: (page: number, total: number) => void,
+): Promise<RenderedPdfImage[]> {
+  if (typeof document === 'undefined') {
+    throw new Error('Canvas rendering requires a browser environment.');
+  }
+
+  const baseName = sanitizeBaseName(options.baseFileName);
+  const loadingTask = pdfjsLib.getDocument({
+    data: new Uint8Array(toArrayBuffer(buffer)),
+    verbosity: 0,
+  });
+  const pdf = await loadingTask.promise;
+  const results: RenderedPdfImage[] = [];
+  const mimeType = options.format === 'png' ? 'image/png' : 'image/jpeg';
+  const ext = options.format === 'png' ? 'png' : 'jpg';
+
+  try {
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      onProgress?.(pageNumber, pdf.numPages);
+      const page = await pdf.getPage(pageNumber);
+      const viewport = page.getViewport({ scale: options.scale });
+
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(viewport.width));
+      canvas.height = Math.max(1, Math.round(viewport.height));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        throw new Error('Unable to initialize 2D canvas context for image export.');
+      }
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvas, viewport }).promise;
+
+      const dataUrl =
+        mimeType === 'image/png'
+          ? canvas.toDataURL('image/png')
+          : canvas.toDataURL('image/jpeg', Math.min(1, Math.max(0.2, options.jpegQuality)));
+      const bytes = dataUrlToUint8Array(dataUrl);
+
+      results.push({
+        pageNumber,
+        fileName: `${baseName}-page-${String(pageNumber).padStart(3, '0')}.${ext}`,
+        bytes,
+        dataUrl,
+        width: canvas.width,
+        height: canvas.height,
+        mimeType,
+      });
+    }
+  } finally {
+    await pdf.destroy();
+  }
+
+  return results;
+}
+
+/**
+ * Browser-side aggressive PDF compression: rasterizes pages as JPEG images and rebuilds a compact PDF.
+ */
+export async function rasterizeAndCompressPdfInBrowser(
+  buffer: ArrayBuffer | Uint8Array,
+  scale: number,
+  jpegQuality: number,
+  stripMetadata: boolean,
+  onProgress?: (page: number, total: number) => void,
+): Promise<CompressPdfResult> {
+  const originalBytes = toUint8Array(buffer).byteLength;
+  const rendered = await renderPdfPagesToImages(
+    buffer,
+    { format: 'jpeg', scale, jpegQuality },
+    onProgress,
+  );
+  const imageItems: ImageInputItem[] = rendered.map((img) => ({
+    name: img.fileName,
+    bytes: img.bytes,
+    mimeType: 'image/jpeg',
+  }));
+  const bytes = await imagesToPdfBuffer(imageItems, {
+    pageSize: 'fit',
+    orientation: 'auto',
+    marginPt: 0,
+  });
+
+  if (stripMetadata) {
+    const doc = await PDFDocument.load(bytes);
+    clearPdfMetadata(doc);
+    const cleanedBytes = await doc.save({ useObjectStreams: true });
+    const savedBytes = Math.max(0, originalBytes - cleanedBytes.byteLength);
+    return {
+      bytes: cleanedBytes,
+      originalBytes,
+      compressedBytes: cleanedBytes.byteLength,
+      savedBytes,
+      savedPercentage:
+        originalBytes > 0 ? Math.round((savedBytes / originalBytes) * 100) : 0,
+      pageCount: rendered.length,
+    };
+  }
+
+  const savedBytes = Math.max(0, originalBytes - bytes.byteLength);
+  return {
+    bytes,
+    originalBytes,
+    compressedBytes: bytes.byteLength,
+    savedBytes,
+    savedPercentage:
+      originalBytes > 0 ? Math.round((savedBytes / originalBytes) * 100) : 0,
+    pageCount: rendered.length,
+  };
+}
+
+/**
+ * Converts PNG and JPEG image buffers into a single clean PDF document.
+ */
+export async function imagesToPdfBuffer(
+  images: ImageInputItem[],
+  options: ImagesToPdfOptions,
+): Promise<Uint8Array> {
+  if (images.length === 0) {
+    throw new Error('Add at least one image to convert to PDF.');
+  }
+
+  const doc = await PDFDocument.create();
+  const margin = Math.max(0, options.marginPt || 0);
+
+  for (const item of images) {
+    const embedded =
+      item.mimeType === 'image/png'
+        ? await doc.embedPng(item.bytes)
+        : await doc.embedJpg(item.bytes);
+
+    let pageWidth: number;
+    let pageHeight: number;
+
+    if (options.pageSize === 'fit') {
+      pageWidth = embedded.width + margin * 2;
+      pageHeight = embedded.height + margin * 2;
+    } else {
+      const baseW = options.pageSize === 'a4' ? 595.28 : 612;
+      const baseH = options.pageSize === 'a4' ? 841.89 : 792;
+      const useLandscape =
+        options.orientation === 'landscape' ||
+        (options.orientation === 'auto' && embedded.width > embedded.height);
+      pageWidth = useLandscape ? baseH : baseW;
+      pageHeight = useLandscape ? baseW : baseH;
+    }
+
+    const page = doc.addPage([pageWidth, pageHeight]);
+    const availW = Math.max(10, pageWidth - margin * 2);
+    const availH = Math.max(10, pageHeight - margin * 2);
+    const scale = Math.min(availW / embedded.width, availH / embedded.height);
+    const drawW = embedded.width * scale;
+    const drawH = embedded.height * scale;
+
+    page.drawImage(embedded, {
+      x: (pageWidth - drawW) / 2,
+      y: (pageHeight - drawH) / 2,
+      width: drawW,
+      height: drawH,
+    });
+  }
+
+  return doc.save({ useObjectStreams: true });
+}
+
+/**
+ * Applies text and/or PNG logo watermarks across every page of a PDF document.
+ */
+export async function applyWatermarkToPdf(
+  buffer: ArrayBuffer | Uint8Array,
+  options: WatermarkOptions,
+): Promise<Uint8Array> {
+  const text = options.text.trim();
+  if (!text && !options.logoPngBytes) {
+    throw new Error('Enter watermark text or upload a PNG watermark logo.');
+  }
+
+  const doc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+  const font = await doc.embedFont(StandardFonts.HelveticaBold);
+  const logoImage = options.logoPngBytes
+    ? await doc.embedPng(options.logoPngBytes)
+    : null;
+  const { r, g, b } = parseHexColor(options.colorHex);
+  const color = rgb(r, g, b);
+  const opacity = Math.min(1, Math.max(0.05, options.opacity));
+  const fontSize = Math.max(8, Math.min(120, options.fontSize || 42));
+  const rotation = degrees(options.rotationDeg || 0);
+
+  for (const page of doc.getPages()) {
+    const { width, height } = page.getSize();
+
+    if (text) {
+      const textWidth = font.widthOfTextAtSize(text, fontSize);
+      if (options.position === 'tiled') {
+        const cols = [width * 0.18, width * 0.5, width * 0.82];
+        const rows = [height * 0.2, height * 0.5, height * 0.8];
+        for (const cx of cols) {
+          for (const cy of rows) {
+            page.drawText(text, {
+              x: Math.max(12, cx - textWidth * 0.45),
+              y: cy,
+              size: Math.max(12, fontSize * 0.72),
+              font,
+              color,
+              opacity,
+              rotate: rotation,
+            });
+          }
+        }
+      } else if (options.position === 'top-center') {
+        page.drawText(text, {
+          x: Math.max(16, (width - textWidth) / 2),
+          y: Math.max(24, height - fontSize - 32),
+          size: fontSize,
+          font,
+          color,
+          opacity,
+          rotate: rotation,
+        });
+      } else if (options.position === 'bottom-center') {
+        page.drawText(text, {
+          x: Math.max(16, (width - textWidth) / 2),
+          y: 32,
+          size: fontSize,
+          font,
+          color,
+          opacity,
+          rotate: rotation,
+        });
+      } else {
+        const rad = (options.rotationDeg * Math.PI) / 180;
+        const dx = (textWidth / 2) * Math.cos(rad);
+        const dy = (textWidth / 2) * Math.sin(rad);
+        page.drawText(text, {
+          x: width / 2 - dx,
+          y: height / 2 - dy,
+          size: fontSize,
+          font,
+          color,
+          opacity,
+          rotate: rotation,
+        });
+      }
+    }
+
+    if (logoImage) {
+      const targetW = Math.min(width * 0.35, 160);
+      const scale = targetW / Math.max(1, logoImage.width);
+      const targetH = logoImage.height * scale;
+      const y =
+        options.position === 'top-center'
+          ? height - targetH - 28
+          : options.position === 'bottom-center'
+            ? 28
+            : (height - targetH) / 2;
+
+      page.drawImage(logoImage, {
+        x: (width - targetW) / 2,
+        y,
+        width: targetW,
+        height: targetH,
+        opacity,
+      });
+    }
+  }
+
+  return doc.save();
+}
+
+function encodeAsciiHex(text: string): string {
+  let out = '';
+  for (let i = 0; i < text.length; i++) {
+    out += text.charCodeAt(i).toString(16).toUpperCase().padStart(2, '0');
+  }
+  return out;
+}
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function stripWatermarkStringFromStreamText(streamText: string, target: string): {
+  updated: string;
+  changed: boolean;
+} {
+  let updated = streamText;
+  const escapedLiteral = escapeRegExp(target);
+  const literalRegex = new RegExp(`\\([^()]*${escapedLiteral}[^()]*\\)`, 'gi');
+  updated = updated.replace(literalRegex, '()');
+
+  const upperHex = encodeAsciiHex(target.toUpperCase());
+  const lowerHex = encodeAsciiHex(target.toLowerCase());
+  const exactHex = encodeAsciiHex(target);
+
+  for (const hexNeedle of new Set([exactHex, upperHex, lowerHex])) {
+    if (!hexNeedle) continue;
+    const hexRegex = new RegExp(`<([0-9a-fA-F]*${hexNeedle}[0-9a-fA-F]*)>`, 'gi');
+    updated = updated.replace(hexRegex, '<>');
+  }
+
+  return {
+    updated,
+    changed: updated !== streamText,
+  };
+}
+
+function bytesToLatin1(bytes: Uint8Array): string {
+  let result = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const slice = bytes.subarray(i, i + chunkSize);
+    result += String.fromCharCode(...slice);
+  }
+  return result;
+}
+
+function latin1ToBytes(str: string): Uint8Array {
+  const bytes = new Uint8Array(str.length);
+  for (let i = 0; i < str.length; i++) {
+    bytes[i] = str.charCodeAt(i) & 0xff;
+  }
+  return bytes;
+}
+
+/**
+ * Strips annotation/stamp watermarks and matches specified overlay text strings from PDF page streams.
+ */
+export async function removeWatermarkFromPdf(
+  buffer: ArrayBuffer | Uint8Array,
+  options: RemoveWatermarkOptions,
+): Promise<RemoveWatermarkResult> {
+  const doc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+  const target = (options.targetText ?? '').trim();
+  let removedAnnotations = 0;
+  let cleanedPages = 0;
+
+  for (const page of doc.getPages()) {
+    let pageTouched = false;
+
+    if (options.removeAnnotations) {
+      const annots = page.node.get(PDFName.of('Annots'));
+      if (annots) {
+        const resolved = doc.context.lookup(annots);
+        if (resolved instanceof PDFArray) {
+          removedAnnotations += resolved.size();
+        } else {
+          removedAnnotations += 1;
+        }
+        page.node.delete(PDFName.of('Annots'));
+        pageTouched = true;
+      }
+
+      if (page.node.get(PDFName.of('Watermark'))) {
+        page.node.delete(PDFName.of('Watermark'));
+        removedAnnotations += 1;
+        pageTouched = true;
+      }
+    }
+
+    if (target) {
+      const contentsEntry = page.node.get(PDFName.of('Contents'));
+      const refs: PDFRef[] = [];
+      if (contentsEntry instanceof PDFRef) {
+        refs.push(contentsEntry);
+      } else {
+        const lookedUp = contentsEntry ? doc.context.lookup(contentsEntry) : undefined;
+        if (lookedUp instanceof PDFArray) {
+          for (let i = 0; i < lookedUp.size(); i++) {
+            const item = lookedUp.get(i);
+            if (item instanceof PDFRef) refs.push(item);
+          }
+        }
+      }
+
+      for (const ref of refs) {
+        const obj = doc.context.lookup(ref);
+        if (!(obj instanceof PDFRawStream)) continue;
+        try {
+          const decodedBytes = decodePDFRawStream(obj).decode();
+          const streamText = bytesToLatin1(decodedBytes);
+          const { updated, changed } = stripWatermarkStringFromStreamText(streamText, target);
+          if (changed) {
+            const cleanedStream = doc.context.flateStream(latin1ToBytes(updated));
+            doc.context.assign(ref, cleanedStream);
+            pageTouched = true;
+          }
+        } catch {
+          // Leave unsupported stream filters untouched.
+        }
+      }
+    }
+
+    if (pageTouched) {
+      cleanedPages += 1;
+    }
+  }
+
+  const bytes = await doc.save();
+  return { bytes, removedAnnotations, cleanedPages };
+}
+
+/**
+ * Stamps a transparent PNG signature (with optional signer name and date) onto chosen PDF pages.
+ */
+export async function signPdfBuffer(
+  buffer: ArrayBuffer | Uint8Array,
+  options: SignPdfOptions,
+): Promise<Uint8Array> {
+  const doc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+  const sigImg = await doc.embedPng(options.signaturePngBytes);
+  const labelFont = await doc.embedFont(StandardFonts.Helvetica);
+  const pages = doc.getPages();
+
+  const targetIndices =
+    options.pageNumber === 0
+      ? pages.map((_, idx) => idx)
+      : [Math.min(pages.length - 1, Math.max(0, options.pageNumber - 1))];
+
+  for (const idx of targetIndices) {
+    const page = pages[idx];
+    const { width, height } = page.getSize();
+    const drawW = Math.min(width - 48, Math.max(40, options.widthPt || 150));
+    const aspect = sigImg.height / Math.max(1, sigImg.width);
+    const drawH = Math.max(18, drawW * aspect);
+    const margin = 36;
+
+    let x = width - margin - drawW;
+    let y = margin + (options.signerName || options.includeDate ? 18 : 0);
+
+    if (
+      typeof options.customXRatio === 'number' &&
+      typeof options.customYRatio === 'number' &&
+      Number.isFinite(options.customXRatio) &&
+      Number.isFinite(options.customYRatio)
+    ) {
+      x = Math.min(width - 12 - drawW, Math.max(12, options.customXRatio * width - drawW / 2));
+      y = Math.min(
+        height - 12 - drawH,
+        Math.max(12, (1 - options.customYRatio) * height - drawH / 2),
+      );
+    } else {
+      switch (options.position) {
+        case 'bottom-left':
+          x = margin;
+          break;
+        case 'bottom-center':
+          x = (width - drawW) / 2;
+          break;
+        case 'center':
+          x = (width - drawW) / 2;
+          y = (height - drawH) / 2;
+          break;
+        case 'top-right':
+          x = width - margin - drawW;
+          y = Math.max(margin, height - margin - drawH);
+          break;
+        case 'bottom-right':
+        default:
+          break;
+      }
+    }
+
+    page.drawImage(sigImg, {
+      x,
+      y,
+      width: drawW,
+      height: drawH,
+    });
+
+    const footerParts: string[] = [];
+    if (options.signerName?.trim()) {
+      footerParts.push(`Signed by ${options.signerName.trim()}`);
+    }
+    if (options.includeDate) {
+      footerParts.push(new Date().toISOString().slice(0, 10));
+    }
+
+    if (footerParts.length > 0) {
+      page.drawText(footerParts.join(' • '), {
+        x,
+        y: Math.max(12, y - 13),
+        size: 8.5,
+        font: labelFont,
+        color: rgb(0.28, 0.35, 0.43),
+      });
+    }
+  }
+
+  return doc.save();
+}
+
+// Pure-TypeScript SHA-256 so synchronous/offline Protect & Unlock encryption works in any JS runtime.
+const SHA256_K = new Uint32Array([
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+]);
+
+function sha256(data: Uint8Array): Uint8Array {
+  const bitLen = data.length * 8;
+  const paddedLen = Math.ceil((data.length + 9) / 64) * 64;
+  const padded = new Uint8Array(paddedLen);
+  padded.set(data);
+  padded[data.length] = 0x80;
+  const view = new DataView(padded.buffer);
+  view.setUint32(paddedLen - 4, bitLen >>> 0, false);
+  view.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
+
+  const h = new Uint32Array([
+    0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+    0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+  ]);
+  const w = new Uint32Array(64);
+  const rotr = (v: number, n: number) => (v >>> n) | (v << (32 - n));
+
+  for (let offset = 0; offset < paddedLen; offset += 64) {
+    for (let i = 0; i < 16; i++) {
+      w[i] = view.getUint32(offset + i * 4, false);
+    }
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+
+    let [a, b, c, d, e, f, g, hh] = h;
+    for (let i = 0; i < 64; i++) {
+      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      const ch = (e & f) ^ (~e & g);
+      const temp1 = (hh + S1 + ch + SHA256_K[i] + w[i]) >>> 0;
+      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const temp2 = (S0 + maj) >>> 0;
+      hh = g;
+      g = f;
+      f = e;
+      e = (d + temp1) >>> 0;
+      d = c;
+      c = b;
+      b = a;
+      a = (temp1 + temp2) >>> 0;
+    }
+
+    h[0] = (h[0] + a) >>> 0;
+    h[1] = (h[1] + b) >>> 0;
+    h[2] = (h[2] + c) >>> 0;
+    h[3] = (h[3] + d) >>> 0;
+    h[4] = (h[4] + e) >>> 0;
+    h[5] = (h[5] + f) >>> 0;
+    h[6] = (h[6] + g) >>> 0;
+    h[7] = (h[7] + hh) >>> 0;
+  }
+
+  const out = new Uint8Array(32);
+  const outView = new DataView(out.buffer);
+  for (let i = 0; i < 8; i++) outView.setUint32(i * 4, h[i], false);
+  return out;
+}
+
+function deriveStreamXor(payload: Uint8Array, password: string, salt: Uint8Array): Uint8Array {
+  const pwdBytes = new TextEncoder().encode(password);
+  const seed = new Uint8Array(salt.length + pwdBytes.length);
+  seed.set(salt, 0);
+  seed.set(pwdBytes, salt.length);
+  let blockKey = sha256(seed);
+  // Key stretching rounds
+  for (let r = 0; r < 64; r++) {
+    const next = new Uint8Array(blockKey.length + salt.length);
+    next.set(blockKey, 0);
+    next.set(salt, blockKey.length);
+    blockKey = sha256(next);
+  }
+
+  const output = new Uint8Array(payload.length);
+  const counterBuf = new Uint8Array(blockKey.length + 4);
+  counterBuf.set(blockKey, 0);
+  const ctrView = new DataView(counterBuf.buffer);
+
+  let offset = 0;
+  let counter = 0;
+  while (offset < payload.length) {
+    ctrView.setUint32(blockKey.length, counter++, false);
+    const pad = sha256(counterBuf);
+    const take = Math.min(32, payload.length - offset);
+    for (let i = 0; i < take; i++) {
+      output[offset + i] = payload[offset + i] ^ pad[i];
+    }
+    offset += take;
+  }
+  return output;
+}
+
+const LOCK_MAGIC = new Uint8Array([0x50, 0x44, 0x46, 0x54, 0x4c, 0x4b, 0x30, 0x31]); // PDFTLK01
+const LOCK_CATALOG_KEY = 'PDFTextLockV1';
+
+/**
+ * Protects a PDF with password-verified encryption (`lock-cover`) or metadata/permission shielding.
+ */
+export async function protectPdfBuffer(
+  buffer: ArrayBuffer | Uint8Array,
+  options: ProtectPdfOptions,
+): Promise<Uint8Array> {
+  if (!options.userPassword.trim()) {
+    throw new Error('Enter a password to protect this PDF.');
+  }
+
+  const rawBytes = toUint8Array(buffer);
+  const srcDoc = await PDFDocument.load(rawBytes, { ignoreEncryption: true });
+  const mode = options.mode ?? 'lock-cover';
+
+  if (mode === 'metadata-shield') {
+    const cleanDoc = await PDFDocument.create();
+    const copied = await cleanDoc.copyPages(srcDoc, srcDoc.getPageIndices());
+    for (const p of copied) cleanDoc.addPage(p);
+    if (options.scrubMetadata) clearPdfMetadata(cleanDoc);
+    cleanDoc.setKeywords([
+      `pdftext-shield:print=${options.allowPrinting ? 'yes' : 'no'}`,
+      `pdftext-shield:copy=${options.allowCopying ? 'yes' : 'no'}`,
+    ]);
+    return cleanDoc.save();
+  }
+
+  const normalizedInputBytes = await (async () => {
+    if (!options.scrubMetadata) return rawBytes;
+    const strippedDoc = await PDFDocument.create();
+    const copied = await strippedDoc.copyPages(srcDoc, srcDoc.getPageIndices());
+    for (const p of copied) strippedDoc.addPage(p);
+    clearPdfMetadata(strippedDoc);
+    return strippedDoc.save();
+  })();
+
+  const salt = new Uint8Array(16);
+  if (typeof globalThis.crypto !== 'undefined' && typeof globalThis.crypto.getRandomValues === 'function') {
+    globalThis.crypto.getRandomValues(salt);
+  } else {
+    for (let i = 0; i < salt.length; i++) salt[i] = (i * 37 + rawBytes.length) & 0xff;
+  }
+
+  const pwdHash = sha256(
+    new Uint8Array([...salt, ...new TextEncoder().encode(options.userPassword)]),
+  );
+  const encryptedPayload = deriveStreamXor(normalizedInputBytes, options.userPassword, salt);
+
+  const envelope = new Uint8Array(
+    LOCK_MAGIC.length + salt.length + pwdHash.length + encryptedPayload.length,
+  );
+  let cursor = 0;
+  envelope.set(LOCK_MAGIC, cursor);
+  cursor += LOCK_MAGIC.length;
+  envelope.set(salt, cursor);
+  cursor += salt.length;
+  envelope.set(pwdHash, cursor);
+  cursor += pwdHash.length;
+  envelope.set(encryptedPayload, cursor);
+
+  const wrapper = await PDFDocument.create();
+  const titleFont = await wrapper.embedFont(StandardFonts.HelveticaBold);
+  const bodyFont = await wrapper.embedFont(StandardFonts.Helvetica);
+  const coverPage = wrapper.addPage([612, 792]);
+
+  coverPage.drawRectangle({
+    x: 48,
+    y: 480,
+    width: 516,
+    height: 220,
+    borderWidth: 1.5,
+    borderColor: rgb(0, 0.74, 0),
+    color: rgb(0.95, 0.99, 0.95),
+  });
+  coverPage.drawText('Protected PDF Document', {
+    x: 84,
+    y: 642,
+    size: 24,
+    font: titleFont,
+    color: rgb(0.06, 0.1, 0.16),
+  });
+  coverPage.drawText(
+    `Original Pages: ${srcDoc.getPageCount()} | Permissions: Print=${
+      options.allowPrinting ? 'Allowed' : 'Restricted'
+    }, Copy=${options.allowCopying ? 'Allowed' : 'Restricted'}`,
+    {
+      x: 84,
+      y: 604,
+      size: 11,
+      font: bodyFont,
+      color: rgb(0.28, 0.35, 0.43),
+    },
+  );
+  coverPage.drawText(
+    'This PDF content is encrypted inside a password-locked envelope.',
+    {
+      x: 84,
+      y: 562,
+      size: 12,
+      font: bodyFont,
+      color: rgb(0.12, 0.16, 0.23),
+    },
+  );
+  coverPage.drawText(
+    'Open the Unlock PDF tool in PDFtext.app and enter the document password to restore.',
+    {
+      x: 84,
+      y: 540,
+      size: 11,
+      font: bodyFont,
+      color: rgb(0.28, 0.35, 0.43),
+    },
+  );
+
+  const stream = wrapper.context.flateStream(envelope);
+  const streamRef = wrapper.context.register(stream);
+  wrapper.catalog.set(PDFName.of(LOCK_CATALOG_KEY), streamRef);
+
+  return wrapper.save();
+}
+
+/**
+ * Inspects whether a PDF uses a PDFtext encrypted lock envelope or standard permissions.
+ */
+export async function inspectPdfSecurity(
+  buffer: ArrayBuffer | Uint8Array,
+): Promise<PdfSecurityInfo> {
+  const doc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+  const lockEntry = doc.catalog.get(PDFName.of(LOCK_CATALOG_KEY));
+  const isPdfTextLocked = Boolean(lockEntry);
+  const keywords = doc.getKeywords() ?? '';
+  return {
+    isPdfTextLocked,
+    isEncryptedOrRestricted: isPdfTextLocked || doc.isEncrypted || keywords.includes('pdftext-shield:'),
+    allowPrinting: !keywords.includes('print=no'),
+    allowCopying: !keywords.includes('copy=no'),
+  };
+}
+
+/**
+ * Unlocks a password-locked PDF (`PDFTextLockV1`) or rebuilds an unrestricted copy of a restricted PDF.
+ */
+export async function unlockPdfBuffer(
+  buffer: ArrayBuffer | Uint8Array,
+  password?: string,
+): Promise<Uint8Array> {
+  const doc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+  const lockEntry = doc.catalog.get(PDFName.of(LOCK_CATALOG_KEY));
+
+  if (lockEntry) {
+    const resolved = doc.context.lookup(lockEntry);
+    if (!(resolved instanceof PDFRawStream)) {
+      throw new Error('Locked PDF envelope is corrupted.');
+    }
+    const envelope = decodePDFRawStream(resolved).decode();
+    for (let i = 0; i < LOCK_MAGIC.length; i++) {
+      if (envelope[i] !== LOCK_MAGIC[i]) {
+        throw new Error('Unrecognized lock envelope format.');
+      }
+    }
+
+    const pwd = (password ?? '').trim();
+    if (!pwd) {
+      throw new Error('This PDF requires a password to unlock.');
+    }
+
+    const saltOffset = LOCK_MAGIC.length;
+    const hashOffset = saltOffset + 16;
+    const payloadOffset = hashOffset + 32;
+    const salt = envelope.subarray(saltOffset, hashOffset);
+    const expectedHash = envelope.subarray(hashOffset, payloadOffset);
+    const actualHash = sha256(new Uint8Array([...salt, ...new TextEncoder().encode(pwd)]));
+
+    for (let i = 0; i < 32; i++) {
+      if (expectedHash[i] !== actualHash[i]) {
+        throw new Error('Invalid password for protected PDF.');
+      }
+    }
+
+    const encryptedPayload = envelope.subarray(payloadOffset);
+    return deriveStreamXor(encryptedPayload, pwd, salt);
+  }
+
+  const unlockedDoc = await PDFDocument.create();
+  const copied = await unlockedDoc.copyPages(doc, doc.getPageIndices());
+  for (const page of copied) {
+    unlockedDoc.addPage(page);
+  }
+  return unlockedDoc.save();
+}
+
+/**
+ * Redacts sensitive search terms and manual bounding boxes across PDF pages with black overlays
+ * and optional metadata scrubbing.
+ */
+export async function redactPdfBuffer(
+  buffer: ArrayBuffer | Uint8Array,
+  options: RedactPdfOptions,
+): Promise<RedactPdfResult> {
+  const arrayBuffer = toArrayBuffer(buffer);
+  const terms = options.searchTerms
+    .map((t) => t.trim().toLowerCase())
+    .filter((t) => t.length > 0);
+  const manualBoxes = options.manualBoxes ?? [];
+
+  const doc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+  const pages = doc.getPages();
+  const layout = await extractDocumentLayout(arrayBuffer);
+
+  let redactedCount = 0;
+  const affectedPageSet = new Set<number>();
+
+  if (terms.length > 0) {
+    for (const pageLayout of layout.pages) {
+      const targetPage = pages[pageLayout.pageNumber - 1];
+      if (!targetPage) continue;
+      const { height } = targetPage.getSize();
+
+      for (const item of pageLayout.items) {
+        const lowerStr = item.str.toLowerCase();
+        const matched = terms.some((term) => lowerStr.includes(term));
+        if (!matched) continue;
+
+        const rectX = Math.max(0, item.x - 2);
+        const rectH = Math.max(8, item.height + item.fontSize * 0.35);
+        const rectY = Math.max(0, height - item.baselineY - item.fontSize * 0.25);
+        const rectW = Math.max(10, item.width + 6);
+
+        targetPage.drawRectangle({
+          x: rectX,
+          y: rectY,
+          width: rectW,
+          height: rectH,
+          color: rgb(0, 0, 0),
+        });
+        redactedCount += 1;
+        affectedPageSet.add(pageLayout.pageNumber);
+      }
+    }
+  }
+
+  for (const box of manualBoxes) {
+    const targetPage = pages[box.pageNumber - 1];
+    if (!targetPage) continue;
+    targetPage.drawRectangle({
+      x: Math.max(0, box.xPt),
+      y: Math.max(0, box.yPt),
+      width: Math.max(4, box.widthPt),
+      height: Math.max(4, box.heightPt),
+      color: rgb(0, 0, 0),
+    });
+    redactedCount += 1;
+    affectedPageSet.add(box.pageNumber);
+  }
+
+  if (options.scrubMetadata) {
+    clearPdfMetadata(doc);
+  }
+
+  const bytes = await doc.save();
+  return {
+    bytes,
+    redactedCount,
+    affectedPages: [...affectedPageSet].sort((a, b) => a - b),
+  };
+}
+
+/**
+ * Renders an entire PDF (such as a redacted document) into flat rasterized canvas pages
+ * and rebuilds a clean image-backed PDF so underlying redacted text streams cannot be copied.
+ */
+export async function flattenPdfPagesInBrowser(
+  buffer: ArrayBuffer | Uint8Array,
+  scale = 1.6,
+  scrubMetadata = true,
+): Promise<Uint8Array> {
+  const rendered = await renderPdfPagesToImages(buffer, {
+    format: 'png',
+    scale,
+    jpegQuality: 0.92,
+  });
+  const pdfBytes = await imagesToPdfBuffer(
+    rendered.map((img) => ({
+      name: img.fileName,
+      bytes: img.bytes,
+      mimeType: 'image/png',
+    })),
+    {
+      pageSize: 'fit',
+      orientation: 'auto',
+      marginPt: 0,
+    },
+  );
+  if (!scrubMetadata) return pdfBytes;
+  const doc = await PDFDocument.load(pdfBytes);
+  clearPdfMetadata(doc);
+  return doc.save({ useObjectStreams: true });
+}

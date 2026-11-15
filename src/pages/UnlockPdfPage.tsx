@@ -1,0 +1,235 @@
+import { useCallback, useState } from 'react';
+import { CheckCircle2, Download, KeyRound, Loader2, RotateCcw, Unlock } from 'lucide-react';
+import { OrganizeToolShell, PdfDropzone } from '../components/OrganizeToolShell';
+import { getPdfPageCount } from '../lib/pdfOrganizeEngine';
+import {
+  inspectPdfSecurity,
+  protectPdfBuffer,
+  unlockPdfBuffer,
+  type PdfSecurityInfo,
+} from '../lib/pdfSuiteEngine';
+import {
+  deriveOutputFileName,
+  formatBytes,
+  readSinglePdfFile,
+  triggerBlobDownload,
+} from '../lib/pdfThumbnails';
+import { generateSamplePdfBytes } from '../lib/samplePdfGenerator';
+
+interface LoadedUnlockDoc {
+  fileName: string;
+  fileSizeBytes: number;
+  buffer: ArrayBuffer;
+  security: PdfSecurityInfo;
+}
+
+export function UnlockPdfPage() {
+  const [loadedDoc, setLoadedDoc] = useState<LoadedUnlockDoc | null>(null);
+  const [password, setPassword] = useState('');
+  const [isUnlocking, setIsUnlocking] = useState(false);
+  const [unlockedInfo, setUnlockedInfo] = useState<{
+    bytes: Uint8Array;
+    pageCount: number;
+  } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadBuffer = useCallback(async (fileName: string, buffer: ArrayBuffer) => {
+    setError(null);
+    setUnlockedInfo(null);
+    setPassword('');
+    try {
+      const security = await inspectPdfSecurity(buffer);
+      setLoadedDoc({
+        fileName,
+        fileSizeBytes: buffer.byteLength,
+        buffer,
+        security,
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to inspect this PDF file.');
+    }
+  }, []);
+
+  const handleFiles = async (files: FileList | null) => {
+    setError(null);
+    try {
+      const loaded = await readSinglePdfFile(files);
+      if (loaded) await loadBuffer(loaded.fileName, loaded.buffer);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Invalid file.');
+    }
+  };
+
+  const handleLoadProtectedSample = async () => {
+    const sample = await generateSamplePdfBytes();
+    const locked = await protectPdfBuffer(sample, {
+      userPassword: 'demo',
+      allowPrinting: true,
+      allowCopying: false,
+      scrubMetadata: true,
+      mode: 'lock-cover',
+    });
+    await loadBuffer(
+      'sample-locked-demo-password.pdf',
+      locked.buffer.slice(locked.byteOffset, locked.byteOffset + locked.byteLength) as ArrayBuffer,
+    );
+    setPassword('demo');
+  };
+
+  const handleUnlock = async () => {
+    if (!loadedDoc) return;
+    setError(null);
+    setUnlockedInfo(null);
+    setIsUnlocking(true);
+    try {
+      const unlockedBytes = await unlockPdfBuffer(loadedDoc.buffer, password);
+      const pageCount = await getPdfPageCount(unlockedBytes);
+      setUnlockedInfo({ bytes: unlockedBytes, pageCount });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to unlock PDF with that password.');
+    } finally {
+      setIsUnlocking(false);
+    }
+  };
+
+  return (
+    <OrganizeToolShell
+      title="Unlock PDF"
+      description="Decrypt password-locked PDFs that you own or strip copy/print restrictions into a clean unrestricted PDF."
+      iconName="Unlock"
+      categoryLabel="Security"
+      error={error}
+      steps={[
+        {
+          title: 'Upload Locked PDF',
+          description: 'Inspects password envelopes or owner permission restrictions locally.',
+        },
+        {
+          title: 'Enter Password',
+          description: 'Provide the document password if encrypted, or strip unrestricted viewer locks.',
+        },
+        {
+          title: 'Download Clean Copy',
+          description: 'Decrypts and restores your full original multi-page PDF locally.',
+        },
+      ]}
+    >
+      {!loadedDoc && (
+        <PdfDropzone
+          iconName="Unlock"
+          heading="Drop a locked or restricted PDF to unlock"
+          hint="Restores encrypted PDF envelopes (with password) or strips copy/print owner flags."
+          buttonLabel="Select PDF File"
+          sampleLabel='Try Demo Locked PDF (pwd: "demo")'
+          onFiles={handleFiles}
+          onLoadSample={handleLoadProtectedSample}
+        />
+      )}
+
+      {loadedDoc && (
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+            <div>
+              <div className="text-sm font-bold text-slate-900">{loadedDoc.fileName}</div>
+              <div className="text-xs text-slate-500">
+                {formatBytes(loadedDoc.fileSizeBytes)} •{' '}
+                {loadedDoc.security.isPdfTextLocked
+                  ? 'Password-encrypted lock envelope detected'
+                  : loadedDoc.security.isEncryptedOrRestricted
+                    ? 'Permission restrictions detected'
+                    : 'Standard unrestricted PDF structure'}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setLoadedDoc(null);
+                setUnlockedInfo(null);
+                setError(null);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              New PDF
+            </button>
+          </div>
+
+          <div className="space-y-4 rounded-xl border border-slate-200 bg-slate-50/70 p-5">
+            <div className="flex items-start gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-light text-brand">
+                <KeyRound className="h-4 w-4" />
+              </div>
+              <div className="flex-1">
+                <label className="block text-xs font-bold tracking-wider text-slate-500 uppercase">
+                  {loadedDoc.security.isPdfTextLocked
+                    ? 'Document Password (Required)'
+                    : 'Document Password (Optional for permission-restricted PDFs)'}
+                </label>
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    setUnlockedInfo(null);
+                  }}
+                  placeholder={
+                    loadedDoc.security.isPdfTextLocked
+                      ? 'Enter password to decrypt'
+                      : 'Leave blank to strip owner permission locks'
+                  }
+                  className="mt-1.5 w-full max-w-md rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={isUnlocking}
+              onClick={handleUnlock}
+              className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover disabled:opacity-60"
+            >
+              {isUnlocking ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Unlocking PDF...
+                </>
+              ) : (
+                <>
+                  <Unlock className="h-4 w-4" />
+                  Unlock PDF
+                </>
+              )}
+            </button>
+          </div>
+
+          {unlockedInfo && (
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-brand-border bg-brand-light p-5">
+              <div>
+                <div className="flex items-center gap-2 text-sm font-bold text-brand-dark">
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span>PDF Unlocked ({unlockedInfo.pageCount} pages restored)</span>
+                </div>
+                <p className="mt-1 text-xs text-slate-700">
+                  Clean unrestricted file size: {formatBytes(unlockedInfo.bytes.byteLength)}.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  triggerBlobDownload(
+                    unlockedInfo.bytes,
+                    deriveOutputFileName(loadedDoc.fileName, 'unlocked'),
+                  )
+                }
+                className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover"
+              >
+                <Download className="h-4 w-4" />
+                Download Unlocked PDF
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </OrganizeToolShell>
+  );
+}

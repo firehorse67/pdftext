@@ -1,0 +1,143 @@
+# PDFTEXT.app
+
+**Privacy-first, 100% browser-based PDF tools** with a flagship **PDF to Plain Text & Wiki Markdown** reconstruction engine built for searchable archives, personal wikis, and AI assistants.
+
+Every tool runs locally in browser memory using **PDF.js**, **pdf-lib**, and **Tesseract.js (WebAssembly)** — **zero server uploads, zero cloud storage, zero tracking.**
+
+![PDFTEXT.app Screenshot](docs/screenshot.jpg)
+
+---
+
+## Highlights
+
+- **Flagship PDF to Plain Text & Wiki Markdown (`/pdf-to-text`)**
+  - Reconstructs wrapped sentences into clean paragraphs separated by blank lines, while preserving bullet points and numbered lists on separate lines.
+  - Filters chart/graph labels, repeating page headers/footers, and mid-page sub-report banners automatically, with one-click custom strip phrase chips.
+  - **Wiki Markdown (`.md`)** mode formats multi-column PDF tables into Markdown pipe tables (`| Col 1 | Col 2 |`) and headings (`##`).
+  - **Side-by-Side PDF Page Inspector** displays the rendered PDF page alongside the extracted text with Prev/Next navigation, one-click per-page text filtering, and cursor-to-page sync.
+  - **Smart Section / AI Token Chunker** splits large 400+ page reports by headings or token limits (`4k`–`32k`) and exports numbered `.zip` bundles.
+  - **Multi-File Batch Queue** exports individual `.txt`/`.md` files inside a `Batch .zip` or a single `Combined Corpus`.
+- **16 In-Browser PDF Tools**: Complete Convert, Organize, Optimize, and Security workflows.
+- **Offline PWA Support**: Registers a local Service Worker and app manifest for offline launch and standalone desktop windows.
+
+---
+
+## All 16 Included Tools
+
+| Category | Tools |
+| :--- | :--- |
+| **Convert** | **PDF to Plain Text / Wiki Markdown**, **PDF to Images** (PNG/JPG), **Images to PDF** (JPG/PNG/WebP), **OCR PDF** (`English`, `French`, `German`, `Spanish` via WebAssembly Tesseract) |
+| **Organize** | **Merge PDF**, **Split PDF** (ranges or `.zip` per page), **Rotate PDF**, **Rearrange Pages**, **Page Numbers** |
+| **Optimize** | **Compress PDF** (Lossless structure optimization, Balanced / Maximum raster compression, metadata stripping) |
+| **Security & Signing** | **Sign PDF** (draw/type + click-to-place page preview), **Redact PDF** (interactive box drawing + keyword search + page flattening & metadata scrub), **Watermark PDF**, **Remove Watermark PDF**, **Protect PDF**, **Unlock PDF** |
+
+Read the complete step-by-step guide in the **[User Manual (`docs/USER_MANUAL.md`)](docs/USER_MANUAL.md)**.
+
+---
+
+## Installation & Running Locally
+
+### Prerequisites
+
+- **Node.js 18+** and **npm**
+- **Git** (optional, or download the repository ZIP)
+- Modern browser (Chrome, Chromium, Edge, Brave, or Firefox)
+
+---
+
+### Linux (Fedora, Ubuntu / Debian, Arch)
+
+1. **Clone, install dependencies, and build:**
+
+   ```bash
+   git clone https://github.com/firehorse67/pdftext.git
+   cd pdftext
+   npm install
+   npm run build
+   ```
+
+2. **Start the local production preview server:**
+
+   ```bash
+   npm run preview -- --host 127.0.0.1 --port 4173
+   ```
+
+   Open `http://127.0.0.1:4173` in your browser.
+
+3. **Optional — Install Desktop Icon, App Menu Entry & Standalone Window Launcher (KDE Plasma / GNOME):**
+
+   ```bash
+   chmod +x scripts/install-desktop-icon.sh
+   bash scripts/install-desktop-icon.sh
+   ```
+
+   This installs:
+   - `~/.local/bin/pdftext-launch` (starts the background `vite preview` server on `127.0.0.1:4173` if needed and opens PDFTEXT.app in a standalone Chrome/Chromium window),
+   - `#00bd00` SVG/PNG icons in `~/.local/share/icons/hicolor/`, and
+   - Desktop and Application Menu shortcuts (`~/Desktop/pdftext.desktop` and `~/.local/share/applications/pdftext.desktop`).
+
+---
+
+### Windows 10 / 11
+
+1. **Install Prerequisites:**
+   - Install **Node.js LTS** from [nodejs.org](https://nodejs.org/).
+   - Install **Git for Windows** from [git-scm.com](https://git-scm.com/) (or download & extract the repository ZIP).
+
+2. **Clone, install dependencies, and build (PowerShell):**
+
+   ```powershell
+   git clone https://github.com/firehorse67/pdftext.git
+   cd pdftext
+   npm install
+   npm run build
+   ```
+
+3. **Run the local preview server:**
+
+   ```powershell
+   npm run preview -- --host 127.0.0.1 --port 4173
+   ```
+
+4. **Install as a Standalone Windows Desktop Web App:**
+   - Open `http://127.0.0.1:4173` in **Microsoft Edge** or **Google Chrome**.
+   - Click the **Install** icon in the address bar (Chrome) or **Menu (`...`) -> Apps -> Install this site as an app** (Edge) to pin PDFTEXT.app to your Start Menu or Desktop.
+
+5. **Optional — One-Click Windows Launcher (`pdftext-launch.bat`):**
+
+   Save the following snippet as `pdftext-launch.bat` inside the project folder:
+
+   ```bat
+   @echo off
+   cd /d "%~dp0"
+   powershell -NoProfile -Command "if (-not (Test-NetConnection -ComputerName 127.0.0.1 -Port 4173 -InformationLevel Quiet)) { Start-Process -WindowStyle Hidden -FilePath 'cmd.exe' -ArgumentList '/c npm run preview -- --host 127.0.0.1 --port 4173' ; Start-Sleep -Seconds 2 }"
+   if exist "%ProgramFiles%\Google\Chrome\Application\chrome.exe" (
+     start "" "%ProgramFiles%\Google\Chrome\Application\chrome.exe" --app=http://127.0.0.1:4173
+   ) else (
+     start "" msedge --app=http://127.0.0.1:4173
+   )
+   ```
+
+---
+
+## Development & Testing
+
+```bash
+npm run dev      # Start Vite development server with HMR (default port 5173)
+npm test         # Run Vitest unit test suite (24 tests across 3 engines)
+npm run build    # Type-check with TypeScript and build dist/
+```
+
+---
+
+## Privacy & Technical Security Notes
+
+- **Local Processing**: All PDF bytes remain inside browser memory (`ArrayBuffer`). Even the local Node/Vite server only delivers static assets.
+- **Redact PDF**: Keep **Flatten pages** enabled (on by default) for sensitive redactions — this rasterizes every page cleanly and scrubs document metadata so underlying redacted text streams cannot be copied.
+- **Protect & Unlock PDF**: Uses a client-side SHA-256 stream-encrypted envelope (`PDFTextLockV1`) stored inside a wrapper PDF cover page rather than legacy Acrobat RC4/AES PDF encryption, so protected files are unlocked using PDFTEXT.app's **Unlock PDF** tool with your password.
+
+---
+
+## Documentation
+
+- [User Manual (Markdown — ready for Wiki import)](docs/USER_MANUAL.md)

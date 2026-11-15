@@ -1,0 +1,15 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand: #00bd00;
+  --color-brand-hover: #009e00;
+  --color-brand-dark: #007a00;
+  --color-brand-light: #eafaea;
+  --color-brand-border: #9ee89e;
+}
+
+@layer base {
+  html {
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+}
