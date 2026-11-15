@@ -57,7 +57,7 @@ export function MergePdfPage() {
     try {
       const parsed: MergeQueueItem[] = [];
       for (const file of files) {
-        const { buffer } = await preparePdfForTools(await file.arrayBuffer(), file.name);
+        const { buffer } = await preparePdfForTools(await file.arrayBuffer(), file.name, file);
         const pageCount = await getPdfPageCount(buffer);
         parsed.push({
           id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,

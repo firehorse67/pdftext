@@ -254,7 +254,7 @@ export function PdfToTextPage() {
       const entries: Array<{ fileName: string; fileSizeBytes: number; buffer: ArrayBuffer }> = [];
       try {
         for (const file of pdfFiles) {
-          const { buffer } = await preparePdfForTools(await file.arrayBuffer(), file.name);
+          const { buffer } = await preparePdfForTools(await file.arrayBuffer(), file.name, file);
           entries.push({ fileName: file.name, fileSizeBytes: file.size, buffer });
         }
       } catch (err) {

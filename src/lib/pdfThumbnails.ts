@@ -108,7 +108,10 @@ export async function readSinglePdfFile(
   }
   const buffer = await file.arrayBuffer();
   if (options.keepEncryption) return { fileName: file.name, buffer };
-  return { fileName: file.name, buffer: (await preparePdfForTools(buffer, file.name)).buffer };
+  return {
+    fileName: file.name,
+    buffer: (await preparePdfForTools(buffer, file.name, file)).buffer,
+  };
 }
 
 /**

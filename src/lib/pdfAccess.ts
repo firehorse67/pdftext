@@ -3,22 +3,14 @@
  * (and permission-only encrypted ones) are decrypted into an in-memory copy, asking for the
  * password when one is needed. Unencrypted files pass through untouched.
  */
-import { inspectPdfSecurity, unlockPdfBuffer } from './engineClient';
+import { mayBeEncrypted } from './encryptionScan';
+import {
+  inspectPdfSecurity,
+  looksEncrypted,
+  primePdfBuffer,
+  unlockPdfBuffer,
+} from './engineClient';
 import { requestPdfPassword } from './passwordPrompt';
-
-const ENCRYPT_KEY = new TextEncoder().encode('/Encrypt');
-
-/** Fast byte scan: encrypted PDFs name an /Encrypt dictionary in the trailer or xref stream. */
-function mayBeEncrypted(bytes: Uint8Array): boolean {
-  const first = ENCRYPT_KEY[0];
-  outer: for (let i = bytes.indexOf(first); i !== -1; i = bytes.indexOf(first, i + 1)) {
-    for (let j = 1; j < ENCRYPT_KEY.length; j++) {
-      if (bytes[i + j] !== ENCRYPT_KEY[j]) continue outer;
-    }
-    return true;
-  }
-  return false;
-}
 
 function toExactArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   return bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
@@ -34,13 +26,18 @@ export interface PreparedPdf {
 
 /**
  * Returns a decrypted copy of an encrypted PDF (prompting for its password if needed), or the
- * original buffer. Throws if the user cancels the password prompt.
+ * original buffer. Pass the File/Blob the buffer was read from as `source`: the engine worker
+ * then reads the bytes itself and runs the encryption check, with no main-thread copy or scan.
+ * Throws if the user cancels the password prompt.
  */
 export async function preparePdfForTools(
   buffer: ArrayBuffer,
   fileName: string,
+  source?: Blob,
 ): Promise<PreparedPdf> {
-  if (!mayBeEncrypted(new Uint8Array(buffer))) return { buffer, wasEncrypted: false };
+  if (source) primePdfBuffer(buffer, source);
+  const encrypted = source ? await looksEncrypted(buffer) : mayBeEncrypted(new Uint8Array(buffer));
+  if (!encrypted) return { buffer, wasEncrypted: false };
 
   const security = await inspectPdfSecurity(buffer);
   if (!security.encryptionLabel) return { buffer, wasEncrypted: false };

@@ -68,7 +68,7 @@ export function RotatePdfPage() {
       return;
     }
     try {
-      const { buffer } = await preparePdfForTools(await file.arrayBuffer(), file.name);
+      const { buffer } = await preparePdfForTools(await file.arrayBuffer(), file.name, file);
       await loadBuffer(file.name, buffer);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to open this PDF.');

@@ -13,7 +13,13 @@ import {
   type PdfAuthResult,
   type PdfEncryptionAlgorithm,
 } from '../pdfEncryption';
+import { mayBeEncrypted } from '../encryptionScan';
 import { clearPdfMetadata, toUint8Array } from './shared';
+
+/** Fast check (runs in the engine worker): could this PDF be encrypted? */
+export async function looksEncrypted(buffer: ArrayBuffer | Uint8Array): Promise<boolean> {
+  return mayBeEncrypted(toUint8Array(buffer));
+}
 
 export interface ProtectPdfOptions {
   userPassword: string;

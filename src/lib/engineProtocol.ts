@@ -25,6 +25,7 @@ export const SUITE_FUNCTIONS = [
   'signPdfBuffer',
   'protectPdfBuffer',
   'inspectPdfSecurity',
+  'looksEncrypted',
   'unlockPdfBuffer',
   'redactPdfBuffer',
   'inspectPdfFormFields',
@@ -47,12 +48,36 @@ export interface CallbackMarker {
   __engineCallback: number;
 }
 
-export type EngineRequest = { id: number; name: EngineFunctionName; args: unknown[] };
+/**
+ * A PDF buffer argument. The first time a buffer is used its bytes travel with the marker
+ * and the worker keeps them; later calls send only the id.
+ */
+export interface BufferMarker {
+  __engineBuffer: number;
+  /** Present when the worker doesn't have this buffer yet. */
+  bytes?: ArrayBuffer;
+  /** Whether the engine function was given a Uint8Array (true) or an ArrayBuffer (false). */
+  view: boolean;
+}
+
+export type EngineRequest =
+  | { type: 'call'; id: number; name: EngineFunctionName; args: unknown[] }
+  | { type: 'release'; buffers: number[] }
+  /** Give the worker a buffer's bytes via its source File/Blob, which costs no main-thread copy. */
+  | { type: 'prime'; buffer: number; source: Blob };
 
 export type EngineResponse =
   | { id: number; type: 'result'; result: unknown }
   | { id: number; type: 'error'; message: string }
-  | { id: number; type: 'callback'; callback: number; args: unknown[] };
+  | { id: number; type: 'callback'; callback: number; args: unknown[] }
+  /** The worker had dropped a buffer this call referenced; resend it with bytes. */
+  | { id: number; type: 'buffer-missing'; buffer: number }
+  /** The worker dropped these buffers from its cache. */
+  | { type: 'evicted'; buffers: number[] };
+
+export function isBufferMarker(value: unknown): value is BufferMarker {
+  return typeof value === 'object' && value !== null && '__engineBuffer' in value;
+}
 
 export function isCallbackMarker(value: unknown): value is CallbackMarker {
   return typeof value === 'object' && value !== null && '__engineCallback' in value;

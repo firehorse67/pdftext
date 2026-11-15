@@ -191,7 +191,8 @@ export function PdfNotesPage() {
             throw new Error(`Could not load PDF from launcher (HTTP ${res.status}).`);
           }
           const name = openName || 'document.pdf';
-          const { buffer: buf } = await preparePdfForTools(await res.arrayBuffer(), name);
+          const blob = await res.blob();
+          const { buffer: buf } = await preparePdfForTools(await blob.arrayBuffer(), name, blob);
           if (!cancelled) {
             await loadBuffer(name, buf);
             window.history.replaceState({}, '', '/pdf-notes');
@@ -218,7 +219,7 @@ export function PdfNotesPage() {
         void handle
           .getFile()
           .then(async (file) => {
-            const { buffer } = await preparePdfForTools(await file.arrayBuffer(), file.name);
+            const { buffer } = await preparePdfForTools(await file.arrayBuffer(), file.name, file);
             await loadBuffer(file.name, buffer);
           })
           .catch((err) => {
