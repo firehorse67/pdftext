@@ -102,7 +102,7 @@ export default defineConfig({
           if (id.includes('/lucide-react/')) {
             return 'icons-vendor';
           }
-          if (id.includes('/pdf-lib/') || id.includes('/@pdf-lib/') || id.includes('/pako/')) {
+          if (id.includes('/pdf-lib/') || id.includes('/@pdf-lib/') || id.includes('/fflate/') || id.includes('/culori/')) {
             return 'pdf-lib-vendor';
           }
           if (id.includes('/pdfjs-dist/')) {

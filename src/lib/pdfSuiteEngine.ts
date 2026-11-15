@@ -17,7 +17,7 @@ import {
   decodePDFRawStream,
   degrees,
   rgb,
-} from 'pdf-lib';
+} from '@cantoo/pdf-lib';
 import {
   assertSupportedSecurity,
   authenticateStandardPassword,

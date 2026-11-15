@@ -22,7 +22,7 @@ import {
   PDFString,
   PDFWriter,
   PDFXRefStreamParser,
-} from 'pdf-lib';
+} from '@cantoo/pdf-lib';
 
 export type PdfEncryptionAlgorithm = 'aes-256' | 'rc4-128';
 export type PdfPasswordEncoding = 'latin1' | 'utf8';

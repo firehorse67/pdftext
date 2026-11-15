@@ -8,7 +8,7 @@ import {
   PDFNumber,
   PDFString,
   StandardFonts,
-} from 'pdf-lib';
+} from '@cantoo/pdf-lib';
 import { describe, expect, it } from 'vitest';
 import {
   addPageNumbersToPdf,
