@@ -124,16 +124,22 @@ Read the complete step-by-step guide in the **[User Manual (`docs/USER_MANUAL.md
 ## Development & Testing
 
 ```bash
-npm run dev      # Start Vite development server with HMR (default port 5173)
-npm test         # Run Vitest unit test suite (39 tests across the engines and worker client)
-npm run build    # Type-check with TypeScript and build dist/
+npm run dev           # Start Vite development server with HMR (default port 5173)
+npm test              # Run the Vitest suite (41 tests: engines, encryption fixtures, worker client)
+npm run lint          # oxlint (correctness, React hooks, TypeScript, import rules)
+npm run format        # Prettier (format:check to verify only)
+npm run check         # lint + format:check + type-check + tests (what CI runs, minus build/audit)
+npm run build         # Type-check with TypeScript 7 and build dist/
 ```
+
+GitHub Actions runs lint, formatting, type-check, tests, build and `npm audit` on every pull request and push to `main`.
 
 ### Architecture notes
 
+- **One engine module per tool** in `src/lib/suite/` (re-exported from `src/lib/pdfSuiteEngine.ts`); PDF encryption lives in `src/lib/pdfEncryption.ts`.
 - **Engines run in a Web Worker.** `src/lib/engineClient.ts` exposes the pdf-lib engines and text extraction with their usual signatures but runs them in `src/workers/pdfEngine.worker.ts`, so large PDFs don't freeze the window. Rendering that needs a canvas (thumbnails, page images, flattening) stays on the main thread. Pages import processing functions from `engineClient`, and types and synchronous helpers from the engine modules.
 - **Open PDFs with `openPdfDocument()`** from `src/lib/pdfWorker.ts` and release them with `loadingTask.destroy()`.
-- **Production builds** add a Content Security Policy (inline scripts allowed by hash) and inject the full asset list into the service worker for offline use; see `vite.config.ts`.
+- **Production builds** add a Content Security Policy (inline scripts allowed by hash), copy the OCR engine and language data into `dist/ocr/`, and inject the asset list into the service worker for offline use; see `vite.config.ts`.
 
 ---
 
@@ -141,7 +147,7 @@ npm run build    # Type-check with TypeScript and build dist/
 
 - **Local Processing**: All PDF bytes remain inside browser memory (`ArrayBuffer`). Even the local Node/Vite server only delivers static assets.
 - **Content Security Policy**: Production builds only allow scripts and connections to the app itself. OCR's Tesseract engine and English/French/German/Spanish language data are served by the app (copied from npm packages at build time), so nothing is fetched from a CDN.
-- **Redact PDF**: Keep **Flatten pages** enabled (on by default) for sensitive redactions — this rasterizes every page cleanly and scrubs document metadata so underlying redacted text streams cannot be copied.
+- **Redact PDF**: Use the default **Secure** output, which flattens every page to an image (choose 100–300 dpi) and scrubs metadata, so the redacted text is destroyed. **Cover only** just draws black boxes and leaves the text underneath extractable; the app labels it as not secure.
 - **Protect & Unlock PDF**: Encrypts PDFs with the standard PDF password security handler, so Adobe Acrobat, Okular, Chrome, Firefox, Edge and other viewers prompt for the password on open. **AES-256** (revision 6, any Unicode password) is the default; **RC4 128-bit** is offered for very old readers, but it is weak, so use long passwords with it. The whole document is kept (bookmarks, forms, attachments, metadata unless scrubbing is on). If no separate permissions password is set, a random one is used so print/copy restrictions stay in force; accessibility text extraction is always allowed. **Unlock PDF** decrypts AES-256, AES-128 and RC4 (40/128-bit) PDFs from any app with the user or owner password, including files that use object streams, keeps the full document structure, and still opens legacy `PDFTextLockV1` files. Certificate-secured PDFs (`Adobe.PubSec`) are not supported.
 
 ---
