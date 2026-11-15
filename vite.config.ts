@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -22,7 +22,10 @@ function precacheManifestPlugin(): Plugin {
     generateBundle(_options, bundle) {
       assets = Object.keys(bundle)
         .filter(
-          (file) => !file.endsWith('.html') && !file.endsWith('.map') && !file.startsWith('ocr/'),
+          (file) =>
+            !file.endsWith('.html') &&
+            !file.endsWith('.map') &&
+            !LAZY_ASSET_PREFIXES.some((prefix) => file.startsWith(prefix)),
         )
         .map((file) => `/${file}`)
         .sort();
@@ -78,18 +81,31 @@ function contentSecurityPolicyPlugin(): Plugin {
   };
 }
 
-// OCR runs entirely from the app's own origin: Tesseract's worker, WebAssembly cores and the
-// language data are copied from node_modules into /ocr/ (served by a middleware in dev). They
-// are not precached at install (~12 MB of cores); the service worker caches them on first use.
+// Large runtime data served from the app's own origin, copied from node_modules at build time
+// (and served by a middleware in dev). Not precached at install; the service worker caches
+// each file on first use.
+// - /ocr/: Tesseract's worker, WebAssembly cores and language data (~19 MB).
+// - /pdfjs/: pdf.js WebAssembly decoders (JPEG 2000, JBIG2, colour profiles), CJK character
+//   maps, standard fonts and ICC profiles (~4 MB).
 const OCR_LANGUAGES = ['eng', 'fra', 'deu', 'spa'];
 const OCR_CORES = [
   'tesseract-core-relaxedsimd-lstm.wasm.js',
   'tesseract-core-simd-lstm.wasm.js',
   'tesseract-core-lstm.wasm.js',
 ];
+const PDFJS_DATA_DIRS = ['wasm', 'cmaps', 'standard_fonts', 'iccs'];
+const LAZY_ASSET_PREFIXES = ['ocr/', 'pdfjs/'];
 
-function ocrAssetFiles(root: string): Array<{ url: string; file: string }> {
+function lazyAssetFiles(root: string): Array<{ url: string; file: string }> {
   const modules = resolve(root, 'node_modules');
+  const pdfjsData = PDFJS_DATA_DIRS.flatMap((dir) =>
+    readdirSync(join(modules, 'pdfjs-dist', dir))
+      .filter((name) => !name.startsWith('LICENSE') && !name.startsWith('quickjs'))
+      .map((name) => ({
+        url: `/pdfjs/${dir}/${name}`,
+        file: join(modules, 'pdfjs-dist', dir, name),
+      })),
+  );
   return [
     { url: '/ocr/worker.min.js', file: join(modules, 'tesseract.js/dist/worker.min.js') },
     ...OCR_CORES.map((name) => ({
@@ -100,32 +116,35 @@ function ocrAssetFiles(root: string): Array<{ url: string; file: string }> {
       url: `/ocr/lang/${lang}.traineddata.gz`,
       file: join(modules, `@tesseract.js-data/${lang}/4.0.0_best_int/${lang}.traineddata.gz`),
     })),
+    ...pdfjsData,
   ];
 }
 
-function ocrAssetsPlugin(): Plugin {
+function contentTypeFor(file: string): string {
+  if (file.endsWith('.js') || file.endsWith('.mjs')) return 'text/javascript';
+  if (file.endsWith('.wasm')) return 'application/wasm';
+  return 'application/octet-stream';
+}
+
+function lazyAssetsPlugin(): Plugin {
   let root = process.cwd();
   return {
-    name: 'pdftext-ocr-assets',
+    name: 'pdftext-lazy-assets',
     configResolved(config) {
       root = config.root;
     },
     configureServer(server) {
-      const files = new Map(ocrAssetFiles(root).map((asset) => [asset.url, asset.file]));
+      const files = new Map(lazyAssetFiles(root).map((asset) => [asset.url, asset.file]));
       server.middlewares.use((req, res, next) => {
         const file = files.get((req.url ?? '').split('?')[0]);
         if (!file) return next();
-        res.setHeader(
-          'Content-Type',
-          file.endsWith('.js') ? 'text/javascript' : 'application/octet-stream',
-        );
+        res.setHeader('Content-Type', contentTypeFor(file));
         res.end(readFileSync(file));
       });
     },
     generateBundle() {
-      for (const asset of ocrAssetFiles(root)) {
-        if (!existsSync(asset.file))
-          this.error(`Missing OCR asset ${asset.file}; run npm install.`);
+      for (const asset of lazyAssetFiles(root)) {
+        if (!existsSync(asset.file)) this.error(`Missing asset ${asset.file}; run npm install.`);
         this.emitFile({
           type: 'asset',
           fileName: asset.url.slice(1),
@@ -140,7 +159,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
-    ocrAssetsPlugin(),
+    lazyAssetsPlugin(),
     contentSecurityPolicyPlugin(),
     precacheManifestPlugin(),
   ],

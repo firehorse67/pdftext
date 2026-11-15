@@ -5,6 +5,7 @@ import {
   PageThumbnailGraphic,
   PdfDropzone,
 } from '../components/OrganizeToolShell';
+import { preparePdfForTools } from '../lib/pdfAccess';
 import { splitPdfBuffer } from '../lib/engineClient';
 import {
   buildZipArchive,
@@ -70,8 +71,12 @@ export function SplitPdfPage() {
       setError('Please choose a valid .pdf file.');
       return;
     }
-    const buffer = await file.arrayBuffer();
-    await loadBuffer(file.name, buffer);
+    try {
+      const { buffer } = await preparePdfForTools(await file.arrayBuffer(), file.name, file);
+      await loadBuffer(file.name, buffer);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to open this PDF.');
+    }
   };
 
   const handleLoadSample = async () => {

@@ -48,8 +48,10 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/__open__/')) return;
 
   const isSameOrigin = url.origin === self.location.origin;
-  // OCR engine and language files (large, rarely change): cached on first use, not at install.
-  const isOcrAsset = isSameOrigin && url.pathname.startsWith('/ocr/');
+  // OCR engine/language files and pdf.js decoders, cMaps and fonts (large or numerous, rarely
+  // change): cached on first use, not at install.
+  const isLazyAsset =
+    isSameOrigin && (url.pathname.startsWith('/ocr/') || url.pathname.startsWith('/pdfjs/'));
 
   if (!isSameOrigin) return;
 
@@ -87,7 +89,7 @@ self.addEventListener('fetch', (event) => {
 
   // Network-first for other same-origin app files so local updates take effect immediately,
   // falling back to cache offline; cache-first for the large OCR files.
-  if (isOcrAsset) {
+  if (isLazyAsset) {
     event.respondWith(
       caches.match(event.request, MATCH_OPTIONS).then((cached) => {
         if (cached) return cached;

@@ -21,6 +21,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { OrganizeToolShell, PdfDropzone } from '../components/OrganizeToolShell';
+import { preparePdfForTools } from '../lib/pdfAccess';
 import { extractDocumentLayout, extractPdfNotes, savePdfWithNotes } from '../lib/engineClient';
 import { formatPdfNotesDigest, type PdfNoteItem } from '../lib/pdfSuiteEngine';
 import { type ExtractedDocumentLayout, type ExtractedPageLayout } from '../lib/pdfToTextEngine';
@@ -189,9 +190,11 @@ export function PdfNotesPage() {
           if (!res.ok) {
             throw new Error(`Could not load PDF from launcher (HTTP ${res.status}).`);
           }
-          const buf = await res.arrayBuffer();
+          const name = openName || 'document.pdf';
+          const blob = await res.blob();
+          const { buffer: buf } = await preparePdfForTools(await blob.arrayBuffer(), name, blob);
           if (!cancelled) {
-            await loadBuffer(openName || 'document.pdf', buf);
+            await loadBuffer(name, buf);
             window.history.replaceState({}, '', '/pdf-notes');
           }
         })
@@ -213,10 +216,15 @@ export function PdfNotesPage() {
       win.launchQueue.setConsumer((launchParams) => {
         const handle = launchParams.files?.[0];
         if (!handle?.getFile) return;
-        void handle.getFile().then(async (file) => {
-          const buf = await file.arrayBuffer();
-          await loadBuffer(file.name, buf);
-        });
+        void handle
+          .getFile()
+          .then(async (file) => {
+            const { buffer } = await preparePdfForTools(await file.arrayBuffer(), file.name, file);
+            await loadBuffer(file.name, buffer);
+          })
+          .catch((err) => {
+            setError(err instanceof Error ? err.message : 'Unable to open this PDF.');
+          });
       });
     }
   }, [loadBuffer]);

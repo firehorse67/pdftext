@@ -3,6 +3,7 @@ import { Loader2 } from 'lucide-react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { Footer } from './components/Footer';
 import { Navbar } from './components/Navbar';
+import { PasswordPromptHost } from './components/PasswordPromptHost';
 import { RouteErrorBoundary } from './components/RouteErrorBoundary';
 import { HomePage } from './pages/HomePage';
 
@@ -111,6 +112,7 @@ export function App() {
           <RoutedPages />
         </main>
         <Footer />
+        <PasswordPromptHost />
       </div>
     </BrowserRouter>
   );

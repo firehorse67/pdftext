@@ -13,7 +13,13 @@ import {
   type PdfAuthResult,
   type PdfEncryptionAlgorithm,
 } from '../pdfEncryption';
+import { mayBeEncrypted } from '../encryptionScan';
 import { clearPdfMetadata, toUint8Array } from './shared';
+
+/** Fast check (runs in the engine worker): could this PDF be encrypted? */
+export async function looksEncrypted(buffer: ArrayBuffer | Uint8Array): Promise<boolean> {
+  return mayBeEncrypted(toUint8Array(buffer));
+}
 
 export interface ProtectPdfOptions {
   userPassword: string;
@@ -313,10 +319,10 @@ export async function unlockPdfBuffer(
     return deriveStreamXor(encryptedPayload, pwd, salt);
   }
 
-  const unlockedDoc = await PDFDocument.create();
-  const copied = await unlockedDoc.copyPages(doc, doc.getPageIndices());
-  for (const page of copied) {
-    unlockedDoc.addPage(page);
-  }
-  return unlockedDoc.save();
+  // Not encrypted: drop PDFtext's "metadata shield" permission markers, keep everything else.
+  const keywords = (doc.getKeywords() ?? '')
+    .split(/\s+/)
+    .filter((word) => word && !word.startsWith('pdftext-shield:'));
+  doc.setKeywords(keywords);
+  return doc.save({ updateFieldAppearances: false });
 }

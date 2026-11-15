@@ -22,6 +22,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { preparePdfForTools } from '../lib/pdfAccess';
 import { extractDocumentLayout } from '../lib/engineClient';
 import { buildZipArchive } from '../lib/pdfOrganizeEngine';
 import {
@@ -251,12 +252,14 @@ export function PdfToTextPage() {
       }
 
       const entries: Array<{ fileName: string; fileSizeBytes: number; buffer: ArrayBuffer }> = [];
-      for (const file of pdfFiles) {
-        entries.push({
-          fileName: file.name,
-          fileSizeBytes: file.size,
-          buffer: await file.arrayBuffer(),
-        });
+      try {
+        for (const file of pdfFiles) {
+          const { buffer } = await preparePdfForTools(await file.arrayBuffer(), file.name, file);
+          entries.push({ fileName: file.name, fileSizeBytes: file.size, buffer });
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Unable to open this PDF.');
+        return;
       }
       await processBatchBuffers(entries);
     },

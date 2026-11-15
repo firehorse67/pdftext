@@ -125,7 +125,7 @@ Read the complete step-by-step guide in the **[User Manual (`docs/USER_MANUAL.md
 
 ```bash
 npm run dev           # Start Vite development server with HMR (default port 5173)
-npm test              # Run the Vitest suite (41 tests: engines, encryption fixtures, worker client)
+npm test              # Run the Vitest suite (57 tests: engines, encryption, structure, worker protocol)
 npm run lint          # oxlint (correctness, React hooks, TypeScript, import rules)
 npm run format        # Prettier (format:check to verify only)
 npm run check         # lint + format:check + type-check + tests (what CI runs, minus build/audit)
@@ -137,9 +137,10 @@ GitHub Actions runs lint, formatting, type-check, tests, build and `npm audit` o
 ### Architecture notes
 
 - **One engine module per tool** in `src/lib/suite/` (re-exported from `src/lib/pdfSuiteEngine.ts`); PDF encryption lives in `src/lib/pdfEncryption.ts`.
-- **Engines run in a Web Worker.** `src/lib/engineClient.ts` exposes the pdf-lib engines and text extraction with their usual signatures but runs them in `src/workers/pdfEngine.worker.ts`, so large PDFs don't freeze the window. Rendering that needs a canvas (thumbnails, page images, flattening) stays on the main thread. Pages import processing functions from `engineClient`, and types and synchronous helpers from the engine modules.
+- **Engines run in a Web Worker.** `src/lib/engineClient.ts` exposes the pdf-lib engines and text extraction with their usual signatures but runs them in `src/workers/pdfEngine.worker.ts`, so large PDFs don't freeze the window. Rendering that needs a canvas (thumbnails, page images, flattening) stays on the main thread. Pages import processing functions from `engineClient`, and types and synchronous helpers from the engine modules. Each PDF crosses to the worker once (read straight from the opened file where possible) and is then referenced by id, so large files aren't copied on every operation.
+- **Opening files:** entry points pass every opened PDF through `preparePdfForTools()` (`src/lib/pdfAccess.ts`), which decrypts password-protected files after prompting.
 - **Open PDFs with `openPdfDocument()`** from `src/lib/pdfWorker.ts` and release them with `loadingTask.destroy()`.
-- **Production builds** add a Content Security Policy (inline scripts allowed by hash), copy the OCR engine and language data into `dist/ocr/`, and inject the asset list into the service worker for offline use; see `vite.config.ts`.
+- **Production builds** add a Content Security Policy (inline scripts allowed by hash), copy the OCR engine and language data into `dist/ocr/` and pdf.js decoders, character maps and fonts into `dist/pdfjs/`, and inject the asset list into the service worker for offline use; see `vite.config.ts`.
 
 ---
 

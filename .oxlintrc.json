@@ -30,7 +30,7 @@
     "no-underscore-dangle": [
       "warn",
       {
-        "allow": ["__engineCallback"]
+        "allow": ["__engineCallback", "__engineBuffer"]
       }
     ]
   },
