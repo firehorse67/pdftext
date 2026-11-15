@@ -1,13 +1,17 @@
 import {
   PDFArray,
   PDFCheckBox,
+  PDFDict,
   PDFDocument,
   PDFDropdown,
+  PDFHexString,
   PDFName,
+  PDFNumber,
   PDFOptionList,
   PDFRadioGroup,
   PDFRawStream,
   PDFRef,
+  PDFString,
   PDFTextField,
   StandardFonts,
   decodePDFRawStream,
@@ -1561,4 +1565,299 @@ export async function editPdfBuffer(
   }
 
   return doc.save();
+}
+
+export interface PdfNoteItem {
+  id: string;
+  pageNumber: number;
+  xPt: number;
+  yFromTopPt: number;
+  author: string;
+  title: string;
+  contents: string;
+  colorHex: string;
+  createdAt: string;
+  isExistingPdfAnnot?: boolean;
+}
+
+export interface SavePdfNotesOptions {
+  notes: PdfNoteItem[];
+  replaceExistingNotes?: boolean;
+  burnVisiblePinBadges?: boolean;
+}
+
+function rgbArrayToHex(colorArr: PDFArray | undefined, fallback = '#00bd00'): string {
+  if (!colorArr || colorArr.size() < 3) return fallback;
+  const c0 = colorArr.get(0);
+  const c1 = colorArr.get(1);
+  const c2 = colorArr.get(2);
+  if (
+    !(c0 instanceof PDFNumber) ||
+    !(c1 instanceof PDFNumber) ||
+    !(c2 instanceof PDFNumber)
+  ) {
+    return fallback;
+  }
+  const toHexByte = (v: number) =>
+    Math.min(255, Math.max(0, Math.round(v * 255)))
+      .toString(16)
+      .padStart(2, '0');
+  return `#${toHexByte(c0.asNumber())}${toHexByte(c1.asNumber())}${toHexByte(c2.asNumber())}`;
+}
+
+function decodePdfTextField(obj: unknown): string {
+  if (obj instanceof PDFString || obj instanceof PDFHexString) {
+    return obj.decodeText();
+  }
+  return '';
+}
+
+/**
+ * Extracts standard PDF sticky note / comment annotations (`/Annots`) from every page.
+ */
+export async function extractPdfNotes(
+  buffer: ArrayBuffer | Uint8Array,
+): Promise<PdfNoteItem[]> {
+  const doc = await PDFDocument.load(toArrayBuffer(buffer), { ignoreEncryption: true });
+  const pages = doc.getPages();
+  const notes: PdfNoteItem[] = [];
+
+  for (let i = 0; i < pages.length; i++) {
+    const page = pages[i];
+    const pageNumber = i + 1;
+    const { width: pageW, height: pageH } = page.getSize();
+    const annotsEntry = page.node.get(PDFName.of('Annots'));
+    if (!annotsEntry) continue;
+
+    const resolvedAnnots = doc.context.lookup(annotsEntry);
+    if (!(resolvedAnnots instanceof PDFArray)) continue;
+
+    for (let j = 0; j < resolvedAnnots.size(); j++) {
+      const dict = doc.context.lookup(resolvedAnnots.get(j));
+      if (!(dict instanceof PDFDict)) continue;
+
+      const subtype = dict.get(PDFName.of('Subtype'));
+      const subtypeStr = subtype instanceof PDFName ? subtype.asString() : '';
+      if (
+        subtypeStr === '/Popup' ||
+        subtypeStr === '/Link' ||
+        subtypeStr === '/Widget' ||
+        subtypeStr === '/Watermark'
+      ) {
+        continue;
+      }
+
+      const contents = decodePdfTextField(doc.context.lookup(dict.get(PDFName.of('Contents'))));
+      if (!contents.trim()) continue;
+
+      const author = decodePdfTextField(doc.context.lookup(dict.get(PDFName.of('T')))) || 'Reviewer';
+      const title =
+        decodePdfTextField(doc.context.lookup(dict.get(PDFName.of('Subj')))) ||
+        `Note on Page ${pageNumber}`;
+      const createdAt =
+        decodePdfTextField(doc.context.lookup(dict.get(PDFName.of('M')))) || '';
+      const id =
+        decodePdfTextField(doc.context.lookup(dict.get(PDFName.of('NM')))) ||
+        `pdf-annot-${pageNumber}-${j}`;
+
+      let xPt = 36;
+      let yFromTopPt = 36;
+      const rectObj = doc.context.lookup(dict.get(PDFName.of('Rect')));
+      if (rectObj instanceof PDFArray && rectObj.size() >= 4) {
+        const vals = [0, 1, 2, 3].map((idx) => {
+          const item = rectObj.get(idx);
+          return item instanceof PDFNumber ? item.asNumber() : 0;
+        });
+        const minX = Math.min(vals[0], vals[2]);
+        const maxY = Math.max(vals[1], vals[3]);
+        xPt = Math.max(0, Math.min(Math.max(0, pageW - 20), minX));
+        yFromTopPt = Math.max(0, Math.min(Math.max(0, pageH - 20), pageH - maxY));
+      }
+
+      const colorObj = doc.context.lookup(dict.get(PDFName.of('C')));
+      const colorHex = rgbArrayToHex(colorObj instanceof PDFArray ? colorObj : undefined);
+
+      notes.push({
+        id,
+        pageNumber,
+        xPt,
+        yFromTopPt,
+        author,
+        title,
+        contents,
+        colorHex,
+        createdAt,
+        isExistingPdfAnnot: true,
+      });
+    }
+  }
+
+  return notes;
+}
+
+/**
+ * Writes ISO 32000 standard `/Subtype /Text` sticky-note annotations into the PDF's
+ * `/Annots` arrays so comments remain visible and editable in Chrome, Okular, Acrobat,
+ * and Master PDF Editor, with optional visible numbered callout badges.
+ */
+export async function savePdfWithNotes(
+  buffer: ArrayBuffer | Uint8Array,
+  options: SavePdfNotesOptions,
+): Promise<Uint8Array> {
+  const doc = await PDFDocument.load(toArrayBuffer(buffer), { ignoreEncryption: true });
+  const pages = doc.getPages();
+  const helveticaBold = await doc.embedFont(StandardFonts.HelveticaBold);
+
+  const validNotes = options.notes
+    .filter((n) => n.contents.trim().length > 0)
+    .slice()
+    .sort((a, b) => a.pageNumber - b.pageNumber || a.yFromTopPt - b.yFromTopPt);
+
+  const noteNumberById = new Map<string, number>();
+  validNotes.forEach((n, idx) => noteNumberById.set(n.id, idx + 1));
+
+  for (let i = 0; i < pages.length; i++) {
+    const page = pages[i];
+    const pageNumber = i + 1;
+    const { width: pageW, height: pageH } = page.getSize();
+
+    const nextAnnots = doc.context.obj([]);
+    const existingAnnotsEntry = page.node.get(PDFName.of('Annots'));
+    if (existingAnnotsEntry) {
+      const resolved = doc.context.lookup(existingAnnotsEntry);
+      if (resolved instanceof PDFArray) {
+        for (let j = 0; j < resolved.size(); j++) {
+          const item = resolved.get(j);
+          const dict = doc.context.lookup(item);
+          if (options.replaceExistingNotes !== false && dict instanceof PDFDict) {
+            const subtype = dict.get(PDFName.of('Subtype'));
+            const subtypeStr = subtype instanceof PDFName ? subtype.asString() : '';
+            if (subtypeStr === '/Text' || subtypeStr === '/Popup') {
+              continue;
+            }
+          }
+          nextAnnots.push(item);
+        }
+      }
+    }
+
+    const pageNotes = validNotes.filter((n) => n.pageNumber === pageNumber);
+    for (const note of pageNotes) {
+      const noteIndex = noteNumberById.get(note.id) ?? 1;
+      const x1 = Math.max(6, Math.min(Math.max(6, pageW - 28), note.xPt));
+      const y2 = Math.max(28, Math.min(Math.max(28, pageH - 6), pageH - note.yFromTopPt));
+      const x2 = x1 + 22;
+      const y1 = y2 - 22;
+      const { r, g, b } = parseHexColor(note.colorHex || '#00bd00');
+
+      const annotDict = doc.context.obj({
+        Type: PDFName.of('Annot'),
+        Subtype: PDFName.of('Text'),
+        Rect: [x1, y1, x2, y2],
+        Contents: PDFHexString.fromText(note.contents),
+        T: PDFHexString.fromText(note.author || 'Reader'),
+        Subj: PDFHexString.fromText(note.title || `Note #${noteIndex}`),
+        Name: PDFName.of('Comment'),
+        C: [r, g, b],
+        F: 28,
+        Open: false,
+        M: PDFString.of(note.createdAt || new Date().toISOString()),
+        NM: PDFString.of(note.id),
+      });
+
+      const annotRef = doc.context.register(annotDict);
+      nextAnnots.push(annotRef);
+
+      if (options.burnVisiblePinBadges) {
+        const label = String(noteIndex);
+        page.drawRectangle({
+          x: x1,
+          y: y1 + 3,
+          width: 16,
+          height: 16,
+          color: rgb(r, g, b),
+          borderColor: rgb(1, 1, 1),
+          borderWidth: 1,
+        });
+        const labelW = helveticaBold.widthOfTextAtSize(label, 9);
+        page.drawText(label, {
+          x: x1 + (16 - labelW) / 2,
+          y: y1 + 7.5,
+          size: 9,
+          font: helveticaBold,
+          color: rgb(1, 1, 1),
+        });
+      }
+    }
+
+    if (nextAnnots.size() > 0) {
+      page.node.set(PDFName.of('Annots'), nextAnnots);
+    } else {
+      page.node.delete(PDFName.of('Annots'));
+    }
+  }
+
+  return doc.save();
+}
+
+/**
+ * Formats extracted/created PDF notes into Wiki Markdown or Plain Text grouped by page.
+ */
+export function formatPdfNotesDigest(
+  fileName: string,
+  notes: PdfNoteItem[],
+  format: 'md' | 'txt',
+): string {
+  const sorted = notes
+    .filter((n) => n.contents.trim().length > 0)
+    .slice()
+    .sort((a, b) => a.pageNumber - b.pageNumber || a.yFromTopPt - b.yFromTopPt);
+
+  if (sorted.length === 0) {
+    return format === 'md'
+      ? `# Notes: ${fileName}\n\n_No notes recorded._\n`
+      : `Notes: ${fileName}\n\nNo notes recorded.\n`;
+  }
+
+  const lines: string[] = [];
+  if (format === 'md') {
+    lines.push(`# PDF Notes — ${fileName}`);
+    lines.push('');
+  } else {
+    lines.push(`PDF NOTES — ${fileName}`);
+    lines.push('='.repeat(Math.min(60, 12 + fileName.length)));
+    lines.push('');
+  }
+
+  let currentPage = -1;
+  sorted.forEach((note, idx) => {
+    if (note.pageNumber !== currentPage) {
+      currentPage = note.pageNumber;
+      if (format === 'md') {
+        lines.push(`## Page ${currentPage}`);
+        lines.push('');
+      } else {
+        lines.push(`--- Page ${currentPage} ---`);
+      }
+    }
+
+    const num = idx + 1;
+    const title = note.title.trim() || `Note #${num}`;
+    const author = note.author.trim() || 'Reader';
+    const datePart = note.createdAt ? ` • ${note.createdAt.slice(0, 10)}` : '';
+
+    if (format === 'md') {
+      lines.push(`### ${num}. ${title}`);
+      lines.push(`*${author}${datePart}*`);
+      lines.push('');
+      lines.push(note.contents.trim());
+      lines.push('');
+    } else {
+      lines.push(`[#${num}] ${title} (${author}${datePart})`);
+      lines.push(note.contents.trim());
+      lines.push('');
+    }
+  });
+
+  return lines.join('\n').trimEnd() + '\n';
 }

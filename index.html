@@ -12,6 +12,17 @@
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>PDFtext — Every PDF tool you need. Built with privacy in mind.</title>
+    <script>
+      if (window.location.pathname.indexOf('/pdf-notes') === 0) {
+        document.title = 'PDF Viewer';
+        var manifestEl = document.querySelector('link[rel="manifest"]');
+        if (manifestEl) manifestEl.setAttribute('href', '/manifest-viewer.webmanifest');
+        var iconEl = document.querySelector('link[rel="icon"]');
+        if (iconEl) iconEl.setAttribute('href', '/icon-viewer.svg');
+        var touchEl = document.querySelector('link[rel="apple-touch-icon"]');
+        if (touchEl) touchEl.setAttribute('href', '/icon-viewer-192.png');
+      }
+    </script>
   </head>
   <body class="bg-slate-50 text-slate-900 antialiased selection:bg-brand-light selection:text-brand-dark">
     <div id="root"></div>

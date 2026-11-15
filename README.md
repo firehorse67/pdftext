@@ -17,17 +17,17 @@ Every tool runs locally in browser memory using **PDF.js**, **pdf-lib**, and **T
   - **Side-by-Side PDF Page Inspector** displays the rendered PDF page alongside the extracted text with Prev/Next navigation, one-click per-page text filtering, and cursor-to-page sync.
   - **Smart Section / AI Token Chunker** splits large 400+ page reports by headings or token limits (`4k`–`32k`) and exports numbered `.zip` bundles.
   - **Multi-File Batch Queue** exports individual `.txt`/`.md` files inside a `Batch .zip` or a single `Combined Corpus`.
-- **17 In-Browser PDF Tools**: Complete Convert, Organize, Optimize, and Security workflows.
-- **Offline PWA Support**: Registers a local Service Worker and app manifest for offline launch and standalone desktop windows.
+- **18 In-Browser PDF Tools**: Complete Convert, Organize, Optimize, and Security workflows, plus a standalone **PDF Viewer** PWA & default desktop PDF reader.
+- **Offline PWA Support**: Registers a local Service Worker and dedicated manifests (`/manifest.webmanifest` for **PDF Tools**, `/manifest-viewer.webmanifest` for **PDF Viewer**) for offline launch and standalone desktop windows.
 
 ---
 
-## All 17 Included Tools
+## All 18 Included Tools
 
 | Category | Tools |
 | :--- | :--- |
 | **Convert** | **PDF to Plain Text / Wiki Markdown**, **PDF to Images** (PNG/JPG), **Images to PDF** (JPG/PNG/WebP), **OCR PDF** (`English`, `French`, `German`, `Spanish` via WebAssembly Tesseract) |
-| **Organize** | **Edit PDF** (edit existing text lines, add text boxes, highlights, whiteout, stamps, AcroForm filling), **Merge PDF**, **Split PDF** (ranges or `.zip` per page), **Rotate PDF**, **Rearrange Pages**, **Page Numbers** |
+| **Organize** | **PDF Viewer & Notes** (fast scroll/single reader, text search, sticky-note annotations saved inside `/Annots`), **Edit PDF** (edit existing text lines, add text boxes, highlights, whiteout, stamps, AcroForm filling), **Merge PDF**, **Split PDF** (ranges or `.zip` per page), **Rotate PDF**, **Rearrange Pages**, **Page Numbers** |
 | **Optimize** | **Compress PDF** (Lossless structure optimization, Balanced / Maximum raster compression, metadata stripping) |
 | **Security & Signing** | **Sign PDF** (draw/type + click-to-place page preview), **Redact PDF** (interactive box drawing + keyword search + page flattening & metadata scrub), **Watermark PDF**, **Remove Watermark PDF**, **Protect PDF**, **Unlock PDF** |
 
@@ -72,9 +72,10 @@ Read the complete step-by-step guide in the **[User Manual (`docs/USER_MANUAL.md
    ```
 
    This installs:
-   - `~/.local/bin/pdftext-launch` (starts the background `vite preview` server on `127.0.0.1:4173` if needed and opens PDFTEXT.app in a standalone Chrome/Chromium window),
-   - `#00bd00` SVG/PNG icons in `~/.local/share/icons/hicolor/`, and
-   - Desktop and Application Menu shortcuts (`~/Desktop/pdftext.desktop` and `~/.local/share/applications/pdftext.desktop`).
+   - `~/.local/bin/pdftext-launch` and `~/.local/bin/pdf-viewer-launch` (automatically start the background `vite preview` server on `127.0.0.1:4173` if needed and open **PDF Tools** or **PDF Viewer & Notes** in a standalone Chrome/Chromium window, passing opened `.pdf` files directly to `/pdf-notes`),
+   - `#00bd00` SVG/PNG icons in `~/.local/share/icons/hicolor/`,
+   - Desktop and Application Menu shortcuts (`~/Desktop/pdftext.desktop`, `~/.local/share/applications/pdftext.desktop`, `~/Desktop/pdf-viewer.desktop`, and `~/.local/share/applications/pdf-viewer.desktop`), and
+   - Registers **PDF Viewer** (`pdf-viewer.desktop`) as the default `application/pdf` handler via `xdg-mime`.
 
 ---
 
@@ -124,7 +125,7 @@ Read the complete step-by-step guide in the **[User Manual (`docs/USER_MANUAL.md
 
 ```bash
 npm run dev      # Start Vite development server with HMR (default port 5173)
-npm test         # Run Vitest unit test suite (26 tests across 3 engines)
+npm test         # Run Vitest unit test suite (27 tests across 3 engines)
 npm run build    # Type-check with TypeScript and build dist/
 ```
 

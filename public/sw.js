@@ -1,11 +1,15 @@
-const CACHE_VERSION = 'pdftext-offline-v1';
+const CACHE_VERSION = 'pdftext-offline-v2';
 const APP_SHELL = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
+  '/manifest-viewer.webmanifest',
   '/favicon.svg',
   '/icon-192.png',
   '/icon-512.png',
+  '/icon-viewer.svg',
+  '/icon-viewer-192.png',
+  '/icon-viewer-512.png',
 ];
 
 self.addEventListener('install', (event) => {
@@ -36,6 +40,8 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
+  if (url.pathname.startsWith('/__open__/')) return;
+
   const isSameOrigin = url.origin === self.location.origin;
   const isTesseractAsset =
     url.hostname.includes('jsdelivr.net') || url.pathname.endsWith('.traineddata.gz');
@@ -56,19 +62,33 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const networkFetch = fetch(event.request)
-        .then((response) => {
+  // Network-first for same-origin app assets so local updates take effect immediately,
+  // falling back to cache offline; cache-first for large Tesseract language downloads.
+  if (isTesseractAsset) {
+    event.respondWith(
+      caches.match(event.request).then((cached) => {
+        if (cached) return cached;
+        return fetch(event.request).then((response) => {
           if (response && response.status === 200) {
             const clone = response.clone();
             caches.open(CACHE_VERSION).then((cache) => cache.put(event.request, clone));
           }
           return response;
-        })
-        .catch(() => cached);
+        });
+      }),
+    );
+    return;
+  }
 
-      return cached || networkFetch;
-    }),
+  event.respondWith(
+    fetch(event.request)
+      .then((response) => {
+        if (response && response.status === 200) {
+          const clone = response.clone();
+          caches.open(CACHE_VERSION).then((cache) => cache.put(event.request, clone));
+        }
+        return response;
+      })
+      .catch(() => caches.match(event.request)),
   );
 });

@@ -21,6 +21,7 @@ export interface PdfToolMeta {
     | 'Eraser'
     | 'PenTool'
     | 'SquarePen'
+    | 'MessageSquareText'
     | 'Lock'
     | 'Unlock'
     | 'ShieldAlert';
@@ -56,6 +57,16 @@ export const PDF_TOOLS: PdfToolMeta[] = [
     description:
       'Edit existing text lines, add text boxes, highlight, whiteout, stamp checkmarks, or fill PDF forms.',
     iconName: 'SquarePen',
+    isReady: true,
+  },
+  {
+    id: 'pdf-notes',
+    name: 'PDF Viewer & Notes',
+    slug: '/pdf-notes',
+    category: 'organize',
+    description:
+      'View PDFs, drop cross-app sticky notes saved in standard PDF annotations, and export Markdown note digests.',
+    iconName: 'MessageSquareText',
     isReady: true,
   },
   {

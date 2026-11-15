@@ -7,6 +7,7 @@ import {
   Image,
   Layers,
   Lock,
+  MessageSquareText,
   Minimize2,
   PenTool,
   RotateCw,
@@ -35,6 +36,7 @@ const ICON_MAP = {
   PenTool,
   SquarePen,
   Lock,
+  MessageSquareText,
   Unlock,
   ShieldAlert,
 } as const;

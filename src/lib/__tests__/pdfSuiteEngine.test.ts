@@ -5,12 +5,15 @@ import {
   applyWatermarkToPdf,
   compressPdfBuffer,
   editPdfBuffer,
+  extractPdfNotes,
+  formatPdfNotesDigest,
   imagesToPdfBuffer,
   inspectPdfFormFields,
   inspectPdfSecurity,
   protectPdfBuffer,
   redactPdfBuffer,
   removeWatermarkFromPdf,
+  savePdfWithNotes,
   signPdfBuffer,
   unlockPdfBuffer,
 } from '../pdfSuiteEngine';
@@ -338,5 +341,77 @@ describe('pdfSuiteEngine', () => {
     const layout = await extractDocumentLayout(toArrayBuffer(editedFlattened));
     const page1Text = layout.pages[0].items.map((it) => it.str).join(' ');
     expect(page1Text).toContain('Jane Citizen');
+  });
+
+  it('writes portable /Subtype /Text sticky notes across pages, extracts them back, and formats digest', async () => {
+    const sampleBytes = await generateSamplePdfBytes();
+    const saved = await savePdfWithNotes(sampleBytes, {
+      notes: [
+        {
+          id: 'n1',
+          pageNumber: 1,
+          xPt: 120,
+          yFromTopPt: 180,
+          author: 'Reviewer A',
+          title: 'Verify budget table',
+          contents: 'Check Q3 total against appendix.',
+          colorHex: '#facc15',
+          createdAt: '2026-11-15T10:00:00.000Z',
+        },
+        {
+          id: 'n2',
+          pageNumber: 2,
+          xPt: 260,
+          yFromTopPt: 340,
+          author: 'Reviewer B',
+          title: 'Sign-off needed',
+          contents: 'Confirm legal clause wording before release.',
+          colorHex: '#22c55e',
+          createdAt: '2026-11-15T10:05:00.000Z',
+        },
+      ],
+      replaceExistingNotes: true,
+      burnVisiblePinBadges: true,
+    });
+
+    const reloaded = await PDFDocument.load(saved);
+    const p1Annots = reloaded.getPage(0).node.lookup(PDFName.of('Annots'), PDFArray);
+    const p2Annots = reloaded.getPage(1).node.lookup(PDFName.of('Annots'), PDFArray);
+    expect(p1Annots?.size()).toBeGreaterThanOrEqual(1);
+    expect(p2Annots?.size()).toBeGreaterThanOrEqual(1);
+
+    const extracted = await extractPdfNotes(saved);
+    expect(extracted).toHaveLength(2);
+    expect(extracted[0]).toMatchObject({
+      pageNumber: 1,
+      author: 'Reviewer A',
+      title: 'Verify budget table',
+      contents: 'Check Q3 total against appendix.',
+      isExistingPdfAnnot: true,
+    });
+    expect(extracted[0].xPt).toBeCloseTo(120, 0);
+    expect(extracted[0].yFromTopPt).toBeCloseTo(180, 0);
+
+    expect(extracted[1]).toMatchObject({
+      pageNumber: 2,
+      author: 'Reviewer B',
+      title: 'Sign-off needed',
+      contents: 'Confirm legal clause wording before release.',
+      isExistingPdfAnnot: true,
+    });
+    expect(extracted[1].xPt).toBeCloseTo(260, 0);
+    expect(extracted[1].yFromTopPt).toBeCloseTo(340, 0);
+
+    const mdDigest = formatPdfNotesDigest('report.pdf', extracted, 'md');
+    expect(mdDigest).toContain('# PDF Notes — report.pdf');
+    expect(mdDigest).toContain('## Page 1');
+    expect(mdDigest).toContain('Verify budget table');
+    expect(mdDigest).toContain('Check Q3 total against appendix.');
+    expect(mdDigest).toContain('## Page 2');
+
+    const txtDigest = formatPdfNotesDigest('report.pdf', extracted, 'txt');
+    expect(txtDigest).toContain('PDF NOTES — report.pdf');
+    expect(txtDigest).toContain('--- Page 2 ---');
+    expect(txtDigest).toContain('Confirm legal clause wording before release.');
   });
 });

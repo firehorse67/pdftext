@@ -1,0 +1,40 @@
+{
+  "id": "/pdf-notes",
+  "name": "PDF Viewer",
+  "short_name": "PDF Viewer",
+  "description": "Fast, private offline PDF Viewer & Sticky Notes reader powered by PDFTEXT.app.",
+  "start_url": "/pdf-notes",
+  "scope": "/pdf-notes",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f8fafc",
+  "theme_color": "#00bd00",
+  "icons": [
+    {
+      "src": "/icon-viewer.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-viewer-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-viewer-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "file_handlers": [
+    {
+      "action": "/pdf-notes",
+      "accept": {
+        "application/pdf": [".pdf"]
+      }
+    }
+  ]
+}

@@ -8,6 +8,7 @@ import { ImagesToPdfPage } from './pages/ImagesToPdfPage';
 import { MergePdfPage } from './pages/MergePdfPage';
 import { OcrPdfPage } from './pages/OcrPdfPage';
 import { PageNumbersPdfPage } from './pages/PageNumbersPdfPage';
+import { PdfNotesPage } from './pages/PdfNotesPage';
 import { PdfToImagesPage } from './pages/PdfToImagesPage';
 import { PdfToTextPage } from './pages/PdfToTextPage';
 import { ProtectPdfPage } from './pages/ProtectPdfPage';
@@ -31,6 +32,7 @@ export function App() {
             <Route path="/" element={<HomePage />} />
             <Route path="/pdf-to-text" element={<PdfToTextPage />} />
             <Route path="/edit-pdf" element={<EditPdfPage />} />
+            <Route path="/pdf-notes" element={<PdfNotesPage />} />
             <Route path="/merge-pdf" element={<MergePdfPage />} />
             <Route path="/split-pdf" element={<SplitPdfPage />} />
             <Route path="/rotate-pdf" element={<RotatePdfPage />} />

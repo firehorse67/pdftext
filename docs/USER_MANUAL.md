@@ -9,7 +9,7 @@
 1. [Privacy & Architecture](#1-privacy--architecture)
 2. [Installation & Desktop App Setup (Linux & Windows)](#2-installation--desktop-app-setup-linux--windows)
 3. [PDF to Plain Text & Wiki Markdown (Flagship Tool)](#3-pdf-to-plain-text--wiki-markdown-flagship-tool)
-4. [All 17 PDF Tools Reference](#4-all-17-pdf-tools-reference)
+4. [All 18 PDF Tools Reference](#4-all-18-pdf-tools-reference)
 5. [Tips & Troubleshooting](#5-tips--troubleshooting)
 
 ---
@@ -53,19 +53,20 @@ npm run preview -- --host 127.0.0.1 --port 4173
 
 Then open `http://127.0.0.1:4173` in your browser. *(For active code development with hot reload, run `npm run dev` on port `5173` instead.)*
 
-#### 3. Install Desktop Shortcut, App Icon & Background Launcher
+#### 3. Install Desktop Shortcuts, PDF Viewer App & Default PDF Handler
 
 The repository includes an installer script that sets up:
-- `~/.local/bin/pdftext-launch` (automatically starts the background `vite preview` server on `127.0.0.1:4173` if not already running, then launches the app in a standalone Chrome/Chromium window),
-- `#00bd00` SVG/PNG icons in `~/.local/share/icons/hicolor/`, and
-- Desktop and Application Menu entries (`~/.local/share/applications/pdftext.desktop` and `~/Desktop/pdftext.desktop` for KDE Plasma / GNOME).
+- `~/.local/bin/pdftext-launch` and `~/.local/bin/pdf-viewer-launch` (automatically start the background `vite preview` server on `127.0.0.1:4173` if not already running, then launch **PDF Tools** or **PDF Viewer** in a standalone Chrome/Chromium window; `pdf-viewer-launch %f` stages any double-clicked `.pdf` locally and opens it directly in `/pdf-notes`),
+- `#00bd00` SVG/PNG icons in `~/.local/share/icons/hicolor/`,
+- Desktop and Application Menu entries (`pdftext.desktop` and `pdf-viewer.desktop` in `~/.local/share/applications/` and `~/Desktop/` for KDE Plasma / GNOME), and
+- Sets **PDF Viewer** (`pdf-viewer.desktop`) as the default desktop handler for `application/pdf` via `xdg-mime`.
 
 ```bash
 chmod +x scripts/install-desktop-icon.sh
 bash scripts/install-desktop-icon.sh
 ```
 
-> **Tip (Chrome PWA Install):** If you first open `http://127.0.0.1:4173` in Chrome and click **Install PDFtext** (the monitor/install icon in the right side of the address bar), re-running `bash scripts/install-desktop-icon.sh` automatically links `pdftext-launch` to that installed Chrome App ID.
+> **Tip (Standalone Chrome PWAs):** Opening `http://127.0.0.1:4173` offers installing **PDFtext** (`/manifest.webmanifest`), while opening `http://127.0.0.1:4173/pdf-notes` offers installing **PDF Viewer** (`/manifest-viewer.webmanifest`) as its own standalone PWA with `file_handlers` support. Re-running `bash scripts/install-desktop-icon.sh` automatically links both desktop launchers to any installed Chrome App IDs.
 
 #### 4. Restarting the Background Preview Server (after `git pull` / rebuild)
 
@@ -164,7 +165,7 @@ Designed specifically to convert lengthy reports, agendas, manuals, and policy P
 
 ---
 
-## 4. All 17 PDF Tools Reference
+## 4. All 18 PDF Tools Reference
 
 ### Convert Tools
 
@@ -179,6 +180,7 @@ Designed specifically to convert lengthy reports, agendas, manuals, and policy P
 
 | Tool | Route | What It Does |
 | :--- | :--- | :--- |
+| **PDF Viewer & Notes** | `/pdf-notes` | Standalone PDF reader & sticky-note annotator (Scroll or Single-page modes, thumbnail rail, zoom, document text search, collapsible note sidebar). Reads and writes ISO 32000 `/Subtype /Text` `/Annots` comments readable in Okular, Acrobat, Chrome, and Master PDF Editor, with optional visible pin badges and Markdown/Plain-Text digest export. |
 | **Edit PDF** | `/edit-pdf` | Click-to-edit existing text lines ("whiteout & replace"), add custom text boxes, draw translucent highlights or solid whiteout patches, stamp checkmarks/badges/images, and fill or flatten embedded PDF forms. |
 | **Merge PDF** | `/merge-pdf` | Combine multiple PDFs in custom order with page counts and preview cards. |
 | **Split PDF** | `/split-pdf` | Extract specific page ranges (e.g., `1-3, 7`) into one PDF, or split every page into separate `.pdf` files inside a `.zip`. |
