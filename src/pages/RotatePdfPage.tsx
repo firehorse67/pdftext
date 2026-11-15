@@ -1,11 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import {
-  CheckCircle2,
-  Download,
-  Loader2,
-  RotateCcw,
-  RotateCw,
-} from 'lucide-react';
+import { CheckCircle2, Download, Loader2, RotateCcw, RotateCw } from 'lucide-react';
 import {
   OrganizeToolShell,
   PageThumbnailGraphic,
@@ -137,6 +131,7 @@ export function RotatePdfPage() {
       description="Rotate upside-down or sideways PDF pages permanently. Adjust individual pages or the whole document at once."
       iconName="RotateCw"
       error={error}
+      sourcePdfs={[loadedDoc?.buffer]}
       steps={[
         {
           title: 'Select or Drop a PDF',
@@ -144,7 +139,8 @@ export function RotatePdfPage() {
         },
         {
           title: 'Rotate Pages with Live Preview',
-          description: 'Rotate individual thumbnails left or right, or apply bulk rotations to all pages.',
+          description:
+            'Rotate individual thumbnails left or right, or apply bulk rotations to all pages.',
         },
         {
           title: 'Apply & Download',
@@ -232,9 +228,7 @@ export function RotatePdfPage() {
                 <div
                   key={thumb.pageNumber}
                   className={`rounded-xl border bg-white p-2.5 transition ${
-                    delta !== 0
-                      ? 'border-brand ring-1 ring-brand-border'
-                      : 'border-slate-200'
+                    delta !== 0 ? 'border-brand ring-1 ring-brand-border' : 'border-slate-200'
                   }`}
                 >
                   <PageThumbnailGraphic
@@ -284,7 +278,8 @@ export function RotatePdfPage() {
           {/* Save Footer */}
           <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-5">
             <p className="text-xs text-slate-500">
-              Relative rotations are saved permanently to page dictionaries without re-encoding text or vector graphics.
+              Relative rotations are saved permanently to page dictionaries without re-encoding text
+              or vector graphics.
             </p>
             <button
               type="button"

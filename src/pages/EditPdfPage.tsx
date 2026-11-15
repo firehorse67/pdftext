@@ -73,7 +73,10 @@ interface UploadedImageAsset {
 const TEXT_COLOR_SWATCHES = ['#0f172a', '#008a00', '#dc2626', '#475569'];
 const HIGHLIGHT_SWATCHES = ['#fde047', '#86efac', '#fca5a5'];
 
-function groupPageItemsIntoSpans(items: PositionedTextItem[], pageNumber: number): EditableTextSpan[] {
+function groupPageItemsIntoSpans(
+  items: PositionedTextItem[],
+  pageNumber: number,
+): EditableTextSpan[] {
   const horizontal = items
     .filter((it) => !it.isRotated && it.str.trim().length > 0 && it.width > 1 && it.height > 1)
     .sort((a, b) => a.baselineY - b.baselineY || a.x - b.x);
@@ -85,7 +88,8 @@ function groupPageItemsIntoSpans(items: PositionedTextItem[], pageNumber: number
     if (prev) {
       const prevBaseline = prev.yFromTopPt + prev.heightPt;
       const gap = item.x - (prev.xPt + prev.widthPt);
-      const sameBaseline = Math.abs(item.baselineY - prevBaseline) <= Math.max(2.5, item.fontSize * 0.25);
+      const sameBaseline =
+        Math.abs(item.baselineY - prevBaseline) <= Math.max(2.5, item.fontSize * 0.25);
       const closeX = gap >= -4 && gap <= Math.max(6, prev.fontSizePt * 1.1);
 
       if (sameBaseline && closeX) {
@@ -265,7 +269,8 @@ export function EditPdfPage() {
     });
     const aspectRatio = await new Promise<number>((resolve) => {
       const img = new Image();
-      img.onload = () => resolve(img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : 1.4);
+      img.onload = () =>
+        resolve(img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : 1.4);
       img.onerror = () => resolve(1.4);
       img.src = dataUrl;
     });
@@ -368,10 +373,16 @@ export function EditPdfPage() {
     if (activeTool === 'add-text') {
       const pt = getRelativeRatio(e.clientX, e.clientY);
       if (!pt) return;
-      const xPt = Math.max(8, Math.min(pagePreview.widthPt - 80, Math.round(pt.x * pagePreview.widthPt)));
+      const xPt = Math.max(
+        8,
+        Math.min(pagePreview.widthPt - 80, Math.round(pt.x * pagePreview.widthPt)),
+      );
       const yFromTopPt = Math.max(
         8,
-        Math.min(pagePreview.heightPt - 24, Math.round(pt.y * pagePreview.heightPt - defaultFontSize * 0.5)),
+        Math.min(
+          pagePreview.heightPt - 24,
+          Math.round(pt.y * pagePreview.heightPt - defaultFontSize * 0.5),
+        ),
       );
       const newOp: PdfEditOperation = {
         id: `op-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -405,8 +416,14 @@ export function EditPdfPage() {
         }
         const imgW = 130;
         const imgH = Math.max(24, Math.round(imgW / Math.max(0.25, uploadedImage.aspectRatio)));
-        const xPt = Math.max(4, Math.min(pagePreview.widthPt - imgW, Math.round(pt.x * pagePreview.widthPt - imgW / 2)));
-        const yFromTopPt = Math.max(4, Math.min(pagePreview.heightPt - imgH, Math.round(pt.y * pagePreview.heightPt - imgH / 2)));
+        const xPt = Math.max(
+          4,
+          Math.min(pagePreview.widthPt - imgW, Math.round(pt.x * pagePreview.widthPt - imgW / 2)),
+        );
+        const yFromTopPt = Math.max(
+          4,
+          Math.min(pagePreview.heightPt - imgH, Math.round(pt.y * pagePreview.heightPt - imgH / 2)),
+        );
         const newOp: PdfEditOperation = {
           id: `op-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           pageNumber: selectedPage,
@@ -433,8 +450,14 @@ export function EditPdfPage() {
           : stampPreset === 'cross' || stampPreset === 'confidential'
             ? '#dc2626'
             : '#d97706';
-      const xPt = Math.max(4, Math.min(pagePreview.widthPt - wPt, Math.round(pt.x * pagePreview.widthPt - wPt / 2)));
-      const yFromTopPt = Math.max(4, Math.min(pagePreview.heightPt - hPt, Math.round(pt.y * pagePreview.heightPt - hPt / 2)));
+      const xPt = Math.max(
+        4,
+        Math.min(pagePreview.widthPt - wPt, Math.round(pt.x * pagePreview.widthPt - wPt / 2)),
+      );
+      const yFromTopPt = Math.max(
+        4,
+        Math.min(pagePreview.heightPt - hPt, Math.round(pt.y * pagePreview.heightPt - hPt / 2)),
+      );
 
       const newOp: PdfEditOperation = {
         id: `op-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -525,18 +548,22 @@ export function EditPdfPage() {
       iconName="SquarePen"
       categoryLabel="Organize"
       error={error}
+      sourcePdfs={[loadedDoc?.buffer]}
       steps={[
         {
           title: 'Open PDF & Inspect Pages',
-          description: 'Detects editable text lines, form fields, and renders interactive previews privately.',
+          description:
+            'Detects editable text lines, form fields, and renders interactive previews privately.',
         },
         {
           title: 'Edit Text, Mark Up or Stamp',
-          description: 'Click any line to whiteout & replace, place new text boxes, highlight, or stamp.',
+          description:
+            'Click any line to whiteout & replace, place new text boxes, highlight, or stamp.',
         },
         {
           title: 'Export Clean PDF',
-          description: 'Applies your visual edits and form fills locally with instant browser download.',
+          description:
+            'Applies your visual edits and form fills locally with instant browser download.',
         },
       ]}
     >
@@ -656,7 +683,9 @@ export function EditPdfPage() {
                           onClick={() => setHighlightColorHex(hex)}
                           aria-label={`Highlight ${hex}`}
                           className={`h-6 w-6 rounded-full border-2 ${
-                            highlightColorHex === hex ? 'border-slate-900 scale-110' : 'border-white shadow-xs'
+                            highlightColorHex === hex
+                              ? 'border-slate-900 scale-110'
+                              : 'border-white shadow-xs'
                           }`}
                           style={{ backgroundColor: hex }}
                         />
@@ -674,7 +703,9 @@ export function EditPdfPage() {
                         </label>
                         <select
                           value={defaultFontFamily}
-                          onChange={(e) => setDefaultFontFamily(e.target.value as PdfEditFontFamily)}
+                          onChange={(e) =>
+                            setDefaultFontFamily(e.target.value as PdfEditFontFamily)
+                          }
                           className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-800"
                         >
                           <option value="helvetica">Helvetica / Sans</option>
@@ -714,7 +745,9 @@ export function EditPdfPage() {
                             onClick={() => setDefaultColorHex(hex)}
                             aria-label={`Text color ${hex}`}
                             className={`h-5 w-5 rounded-full border-2 ${
-                              defaultColorHex === hex ? 'border-brand scale-110' : 'border-slate-200'
+                              defaultColorHex === hex
+                                ? 'border-brand scale-110'
+                                : 'border-slate-200'
                             }`}
                             style={{ backgroundColor: hex }}
                           />
@@ -758,7 +791,9 @@ export function EditPdfPage() {
                       <label className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 text-[11px] font-semibold text-slate-700 hover:border-brand hover:text-brand-dark">
                         <ImagePlus className="h-3.5 w-3.5" />
                         <span>
-                          {uploadedImage ? `Image: ${uploadedImage.name}` : 'Or insert PNG / JPG image...'}
+                          {uploadedImage
+                            ? `Image: ${uploadedImage.name}`
+                            : 'Or insert PNG / JPG image...'}
                         </span>
                         <input
                           type="file"
@@ -945,7 +980,10 @@ export function EditPdfPage() {
                   </div>
                   <div className="max-h-56 space-y-2.5 overflow-y-auto pr-1">
                     {loadedDoc.formFields.map((field) => (
-                      <div key={field.name} className="rounded-lg border border-slate-200 bg-white p-2.5">
+                      <div
+                        key={field.name}
+                        className="rounded-lg border border-slate-200 bg-white p-2.5"
+                      >
                         <label className="block text-[11px] font-semibold text-slate-700">
                           {field.name}
                         </label>
@@ -967,7 +1005,10 @@ export function EditPdfPage() {
                               checked={Boolean(formValues[field.name])}
                               onChange={(e) => {
                                 setResultBytes(null);
-                                setFormValues((prev) => ({ ...prev, [field.name]: e.target.checked }));
+                                setFormValues((prev) => ({
+                                  ...prev,
+                                  [field.name]: e.target.checked,
+                                }));
                               }}
                               className="h-4 w-4 accent-brand"
                             />
@@ -1062,7 +1103,9 @@ export function EditPdfPage() {
                   <button
                     type="button"
                     disabled={selectedPage >= loadedDoc.layout.totalPages}
-                    onClick={() => setSelectedPage((p) => Math.min(loadedDoc.layout.totalPages, p + 1))}
+                    onClick={() =>
+                      setSelectedPage((p) => Math.min(loadedDoc.layout.totalPages, p + 1))
+                    }
                     className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
                     aria-label="Next page"
                   >
@@ -1152,11 +1195,11 @@ export function EditPdfPage() {
                             height: `${heightPct}%`,
                             backgroundColor:
                               op.kind === 'whiteout'
-                                ? op.backgroundColorHex ?? '#ffffff'
+                                ? (op.backgroundColorHex ?? '#ffffff')
                                 : op.kind === 'highlight'
-                                  ? op.colorHex ?? '#fde047'
+                                  ? (op.colorHex ?? '#fde047')
                                   : op.kind === 'replace-text'
-                                    ? op.backgroundColorHex ?? '#ffffff'
+                                    ? (op.backgroundColorHex ?? '#ffffff')
                                     : op.kind === 'add-text' && op.backgroundColorHex
                                       ? op.backgroundColorHex
                                       : 'transparent',
@@ -1261,7 +1304,8 @@ export function EditPdfPage() {
                   <span>Edited PDF Ready</span>
                 </div>
                 <p className="mt-1 text-xs text-slate-700">
-                  Saved with <strong>{operations.length}</strong> overlay edits ({formatBytes(resultBytes.byteLength)}).
+                  Saved with <strong>{operations.length}</strong> overlay edits (
+                  {formatBytes(resultBytes.byteLength)}).
                 </p>
               </div>
               <button

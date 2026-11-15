@@ -139,14 +139,17 @@ export function RemoveWatermarkPdfPage() {
       iconName="Eraser"
       categoryLabel="Security"
       error={error}
+      sourcePdfs={[loadedDoc?.buffer]}
       steps={[
         {
           title: 'Scan PDF',
-          description: 'Analyzes PDF page annotations and repeating cross-page watermark strings locally.',
+          description:
+            'Analyzes PDF page annotations and repeating cross-page watermark strings locally.',
         },
         {
           title: 'Choose Targets',
-          description: 'Select a detected repeating phrase or enter exact watermark text to remove.',
+          description:
+            'Select a detected repeating phrase or enter exact watermark text to remove.',
         },
         {
           title: 'Clean & Download',

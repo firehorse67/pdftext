@@ -8,7 +8,7 @@ import {
   PDFNumber,
   PDFString,
   StandardFonts,
-} from 'pdf-lib';
+} from '@cantoo/pdf-lib';
 import { describe, expect, it } from 'vitest';
 import {
   addPageNumbersToPdf,
@@ -17,6 +17,7 @@ import {
   editPdfBuffer,
   extractPdfNotes,
   findUnsupportedPdfPasswordChars,
+  inspectDigitalSignatures,
   formatPdfNotesDigest,
   imagesToPdfBuffer,
   inspectPdfFormFields,
@@ -34,7 +35,9 @@ import { generateSamplePdfBytes } from '../samplePdfGenerator';
 
 // Minimal valid 1x1 RGBA PNG buffer for signature / images-to-PDF tests.
 const SAMPLE_1X1_PNG = Uint8Array.from(
-  atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='),
+  atob(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  ),
   (c) => c.charCodeAt(0),
 );
 
@@ -135,7 +138,10 @@ describe('pdfSuiteEngine', () => {
     const p = doc.addPage([600, 800]);
     p.drawText('Main body contract clause stays intact.', { x: 50, y: 700, size: 12, font });
     // Attach a mock annotation array on the page node to test annotation removal
-    p.node.set(PDFName.of('Annots'), doc.context.obj([doc.context.obj({ Subtype: 'Stamp' })]) as PDFArray);
+    p.node.set(
+      PDFName.of('Annots'),
+      doc.context.obj([doc.context.obj({ Subtype: 'Stamp' })]) as PDFArray,
+    );
     const baseBytes = await doc.save();
 
     const watermarked = await applyWatermarkToPdf(baseBytes, {
@@ -147,10 +153,13 @@ describe('pdfSuiteEngine', () => {
       colorHex: '#64748b',
     });
 
-    const beforeClean = formatExtractedLayout(await extractDocumentLayout(toArrayBuffer(watermarked)), {
-      skipChartsAndFigures: false,
-      stripHeadersAndFooters: false,
-    });
+    const beforeClean = formatExtractedLayout(
+      await extractDocumentLayout(toArrayBuffer(watermarked)),
+      {
+        skipChartsAndFigures: false,
+        stripHeadersAndFooters: false,
+      },
+    );
     expect(beforeClean.text).toContain('CONFIDENTIAL');
 
     const cleaned = await removeWatermarkFromPdf(watermarked, {
@@ -208,7 +217,9 @@ describe('pdfSuiteEngine', () => {
     await expect(PDFDocument.load(locked)).rejects.toThrow(/encrypted/i);
 
     // Independent verification via PDF.js standard security handler
-    await expect(pdfjsLib.getDocument({ data: locked.slice() }).promise).rejects.toThrow();
+    await expect(pdfjsLib.getDocument({ data: locked.slice() }).promise).rejects.toThrow(
+      /password/i,
+    );
     const pdfJsDoc = await pdfjsLib.getDocument({
       data: locked.slice(),
       password: 'top-secret-password',
@@ -216,14 +227,10 @@ describe('pdfSuiteEngine', () => {
     expect(pdfJsDoc.numPages).toBe(2);
     const page1 = await pdfJsDoc.getPage(1);
     const page1Content = await page1.getTextContent();
-    const page1Str = page1Content.items
-      .map((item) => ('str' in item ? item.str : ''))
-      .join(' ');
+    const page1Str = page1Content.items.map((item) => ('str' in item ? item.str : '')).join(' ');
     expect(page1Str.length).toBeGreaterThan(10);
 
-    await expect(unlockPdfBuffer(locked, 'wrong-password')).rejects.toThrow(
-      /Invalid password/i,
-    );
+    await expect(unlockPdfBuffer(locked, 'wrong-password')).rejects.toThrow(/Invalid password/i);
 
     const unlocked = await unlockPdfBuffer(locked, 'top-secret-password');
     const unlockedDoc = await PDFDocument.load(unlocked);
@@ -277,14 +284,21 @@ describe('pdfSuiteEngine', () => {
     expect(P & 16).toBe(0);
     expect(P & 512).toBe(512);
 
-    await expect(pdfjsLib.getDocument({ data: locked.slice() }).promise).rejects.toThrow();
-    const pdfJsDoc = await pdfjsLib.getDocument({ data: locked.slice(), password: 'пароль-密码-🔒' }).promise;
+    await expect(pdfjsLib.getDocument({ data: locked.slice() }).promise).rejects.toThrow(
+      /password/i,
+    );
+    const pdfJsDoc = await pdfjsLib.getDocument({
+      data: locked.slice(),
+      password: 'пароль-密码-🔒',
+    }).promise;
     const text = await (await pdfJsDoc.getPage(1)).getTextContent();
     expect(text.items.length).toBeGreaterThan(0);
 
     await expect(unlockPdfBuffer(locked, 'wrong')).rejects.toThrow(/Invalid password/i);
     for (const password of ['пароль-密码-🔒', 'boss-pass']) {
-      expect((await PDFDocument.load(await unlockPdfBuffer(locked, password))).getPageCount()).toBe(2);
+      expect((await PDFDocument.load(await unlockPdfBuffer(locked, password))).getPageCount()).toBe(
+        2,
+      );
     }
   });
 
@@ -364,7 +378,9 @@ describe('pdfSuiteEngine', () => {
       encryption: 'rc4-128',
     });
     for (const password of ['open-me', 'boss-pass']) {
-      expect((await PDFDocument.load(await unlockPdfBuffer(withOwner, password))).getPageCount()).toBe(2);
+      expect(
+        (await PDFDocument.load(await unlockPdfBuffer(withOwner, password))).getPageCount(),
+      ).toBe(2);
     }
   });
 
@@ -378,9 +394,12 @@ describe('pdfSuiteEngine', () => {
       mode: 'lock-cover',
       encryption: 'rc4-128',
     });
-    const pdfJsDoc = await pdfjsLib.getDocument({ data: locked.slice(), password: 'café-über' }).promise;
+    const pdfJsDoc = await pdfjsLib.getDocument({ data: locked.slice(), password: 'café-über' })
+      .promise;
     expect(pdfJsDoc.numPages).toBe(2);
-    expect((await PDFDocument.load(await unlockPdfBuffer(locked, 'café-über'))).getPageCount()).toBe(2);
+    expect(
+      (await PDFDocument.load(await unlockPdfBuffer(locked, 'café-über'))).getPageCount(),
+    ).toBe(2);
 
     expect(findUnsupportedPdfPasswordChars('café')).toEqual([]);
     expect(findUnsupportedPdfPasswordChars('密码€')).toEqual(['密', '码', '€']);
@@ -393,6 +412,67 @@ describe('pdfSuiteEngine', () => {
         encryption: 'rc4-128',
       }),
     ).rejects.toThrow(/characters/i);
+  });
+
+  it('unlocks a legacy PDFTextLockV1 file and re-protects it with standard AES-256', async () => {
+    // Made by the original PDFtext Protect tool (password "legacy-pass").
+    const legacy = loadFixture('legacy-pdftextlock-v1.pdf');
+    const security = await inspectPdfSecurity(legacy);
+    expect(security.isLegacyEnvelope).toBe(true);
+    expect(security.isPdfTextLocked).toBe(true);
+    await expect(unlockPdfBuffer(legacy, 'wrong')).rejects.toThrow(/Invalid password/i);
+
+    const unlocked = await unlockPdfBuffer(legacy, 'legacy-pass');
+    expect((await PDFDocument.load(unlocked)).getPageCount()).toBe(2);
+
+    const upgraded = await protectPdfBuffer(unlocked, {
+      userPassword: 'legacy-pass',
+      allowPrinting: true,
+      allowCopying: false,
+      scrubMetadata: false,
+    });
+    const upgradedSecurity = await inspectPdfSecurity(upgraded);
+    expect(upgradedSecurity.encryptionLabel).toBe('AES-256');
+    expect(upgradedSecurity.isLegacyEnvelope).toBeFalsy();
+    const pdfJsDoc = await pdfjsLib.getDocument({ data: upgraded.slice(), password: 'legacy-pass' })
+      .promise;
+    expect(pdfJsDoc.numPages).toBe(2);
+  });
+
+  it('detects digitally signed and certified PDFs', async () => {
+    const plain = await generateSamplePdfBytes();
+    expect(await inspectDigitalSignatures(plain)).toEqual({
+      signatureCount: 0,
+      isCertified: false,
+    });
+
+    const doc = await PDFDocument.load(plain);
+    const ctx = doc.context;
+    const sigValue = ctx.register(
+      ctx.obj({ Type: 'Sig', Filter: 'Adobe.PPKLite', SubFilter: 'adbe.pkcs7.detached' }),
+    );
+    // A signed field nested under a parent that carries /FT, plus an unsigned one.
+    const signedKid = ctx.register(ctx.obj({ T: PDFString.of('kid'), V: sigValue }));
+    const parent = ctx.register(
+      ctx.obj({ FT: 'Sig', T: PDFString.of('parent'), Kids: [signedKid] }),
+    );
+    const unsigned = ctx.register(ctx.obj({ FT: 'Sig', T: PDFString.of('empty') }));
+    doc.catalog.set(PDFName.of('AcroForm'), ctx.obj({ Fields: [parent, unsigned], SigFlags: 3 }));
+    expect(await inspectDigitalSignatures(await doc.save())).toEqual({
+      signatureCount: 1,
+      isCertified: false,
+    });
+
+    doc.catalog.set(PDFName.of('Perms'), ctx.obj({ DocMDP: sigValue }));
+    expect(await inspectDigitalSignatures(await doc.save())).toEqual({
+      signatureCount: 1,
+      isCertified: true,
+    });
+
+    expect(await inspectDigitalSignatures(new Uint8Array([1, 2, 3]))).toEqual({
+      signatureCount: 0,
+      isCertified: false,
+    });
   });
 
   it('locates sensitive search terms, draws redactions, and scrubs metadata', async () => {
@@ -449,11 +529,11 @@ describe('pdfSuiteEngine', () => {
     const layoutTL = await extractDocumentLayout(toArrayBuffer(signedTopLeft));
     const layoutBR = await extractDocumentLayout(toArrayBuffer(signedBottomRight));
 
-    const itemTL = layoutTL.pages[0].items.find((it) =>
-      it.str.includes('Signed by Custom Pos Signer'),
+    const itemTL = layoutTL.pages[0].items.find((item) =>
+      item.str.includes('Signed by Custom Pos Signer'),
     );
-    const itemBR = layoutBR.pages[0].items.find((it) =>
-      it.str.includes('Signed by Custom Pos Signer'),
+    const itemBR = layoutBR.pages[0].items.find((item) =>
+      item.str.includes('Signed by Custom Pos Signer'),
     );
 
     expect(itemTL).toBeDefined();
@@ -523,7 +603,7 @@ describe('pdfSuiteEngine', () => {
     });
 
     const layout = await extractDocumentLayout(toArrayBuffer(edited));
-    const page1Strings = layout.pages[0].items.map((it) => it.str).join(' ');
+    const page1Strings = layout.pages[0].items.map((item) => item.str).join(' ');
     expect(page1Strings).toContain('Updated Heading Summary');
     expect(page1Strings).toContain('Inserted Custom Note 2026');
     expect(page1Strings).toContain('APPROVED');
@@ -559,7 +639,7 @@ describe('pdfSuiteEngine', () => {
     const afterFields = await inspectPdfFormFields(editedFlattened);
     expect(afterFields).toHaveLength(0);
     const layout = await extractDocumentLayout(toArrayBuffer(editedFlattened));
-    const page1Text = layout.pages[0].items.map((it) => it.str).join(' ');
+    const page1Text = layout.pages[0].items.map((item) => item.str).join(' ');
     expect(page1Text).toContain('Jane Citizen');
   });
 

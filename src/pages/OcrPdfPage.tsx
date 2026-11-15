@@ -1,13 +1,5 @@
 import { useCallback, useState } from 'react';
-import {
-  Check,
-  Copy,
-  Download,
-  Loader2,
-  RotateCcw,
-  ScanText,
-  Search,
-} from 'lucide-react';
+import { Check, Copy, Download, Loader2, RotateCcw, ScanText, Search } from 'lucide-react';
 import { OrganizeToolShell, PdfDropzone } from '../components/OrganizeToolShell';
 import { extractDocumentLayout, getPdfPageCount } from '../lib/engineClient';
 import { parsePageRangeGroups } from '../lib/pdfOrganizeEngine';
@@ -93,7 +85,13 @@ export function OcrPdfPage() {
     try {
       const { createWorker } = await import('tesseract.js');
       setStatusLabel(`Initializing Tesseract (${language}) OCR worker...`);
-      const worker = await createWorker(language);
+      // Engine and language data are served by the app itself (see ocrAssetsPlugin in vite.config.ts).
+      const worker = await createWorker(language, 1, {
+        workerPath: '/ocr/worker.min.js',
+        corePath: '/ocr/core',
+        langPath: '/ocr/lang',
+        workerBlobURL: false,
+      });
 
       try {
         const loadingTask = openPdfDocument(new Uint8Array(loadedDoc.buffer.slice(0)));
@@ -132,9 +130,9 @@ export function OcrPdfPage() {
         await worker.terminate();
       }
     } catch (ocrErr) {
-      // Offline / CDN-restricted environments may block Tesseract traineddata fetch; fall back to layout extraction.
+      // If the OCR engine can't start (e.g. very old browser), fall back to the embedded text layer.
       try {
-        setStatusLabel('OCR model fetch blocked offline — extracting embedded text layer...');
+        setStatusLabel('OCR engine unavailable — extracting embedded text layer...');
         const layout = await extractDocumentLayout(loadedDoc.buffer);
         const extracted = formatExtractedLayout(layout, {
           pageRange: targetPages.join(','),
@@ -143,7 +141,7 @@ export function OcrPdfPage() {
         if (extracted.text.trim()) {
           setOcrText(extracted.text);
           setOcrModeNote(
-            'Extracted embedded PDF text (Tesseract language data could not be downloaded in this environment).',
+            "OCR could not run here, so this is the PDF's embedded text layer instead of recognised text.",
           );
         } else {
           throw ocrErr;
@@ -190,11 +188,13 @@ export function OcrPdfPage() {
         },
         {
           title: 'Run Local OCR',
-          description: 'Pages rasterize onto local canvas memory and run through WebAssembly Tesseract.',
+          description:
+            'Pages rasterize onto local canvas memory and run through WebAssembly Tesseract.',
         },
         {
           title: 'Search & Export',
-          description: 'Copy clean recognized paragraphs or save them as a searchable .txt document.',
+          description:
+            'Copy clean recognized paragraphs or save them as a searchable .txt document.',
         },
       ]}
     >
@@ -333,7 +333,11 @@ export function OcrPdfPage() {
                     onClick={handleCopy}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                   >
-                    {copied ? <Check className="h-3.5 w-3.5 text-brand" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copied ? (
+                      <Check className="h-3.5 w-3.5 text-brand" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
                     {copied ? 'Copied' : 'Copy Text'}
                   </button>
                   <button

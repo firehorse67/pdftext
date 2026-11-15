@@ -204,7 +204,8 @@ export function ImagesToPdfPage() {
         },
         {
           title: 'Order & Format',
-          description: 'Arrange page order, choose Fit, A4, or US Letter sizing, orientation, and margins.',
+          description:
+            'Arrange page order, choose Fit, A4, or US Letter sizing, orientation, and margins.',
         },
         {
           title: 'Build & Save',

@@ -26,7 +26,8 @@ export function ToolPlaceholderPage() {
   }
 
   const relatedTools = PDF_TOOLS.filter(
-    (candidate) => candidate.id !== tool.id && (candidate.isReady || candidate.category === tool.category),
+    (candidate) =>
+      candidate.id !== tool.id && (candidate.isReady || candidate.category === tool.category),
   ).slice(0, 4);
 
   return (

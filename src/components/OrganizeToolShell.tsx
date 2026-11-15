@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, ShieldCheck, Sparkles, Upload } from 'lucide-react';
+import { SignedPdfNotice } from './SignedPdfNotice';
 import { ToolIcon } from './ToolIcon';
 import type { PdfToolMeta } from '../data/tools';
 
@@ -16,6 +17,8 @@ interface OrganizeToolShellProps {
   categoryLabel?: string;
   steps: [HowItWorksStep, HowItWorksStep, HowItWorksStep];
   error: string | null;
+  /** PDFs this tool will re-save; shows a warning if any carries a digital signature. */
+  sourcePdfs?: ReadonlyArray<ArrayBuffer | Uint8Array | null | undefined>;
   children: ReactNode;
 }
 
@@ -24,6 +27,7 @@ export function OrganizeToolShell({
   description,
   categoryLabel = 'Organize',
   error,
+  sourcePdfs,
   steps,
   children,
 }: OrganizeToolShellProps) {
@@ -71,6 +75,8 @@ export function OrganizeToolShell({
             <span>{error}</span>
           </div>
         )}
+
+        {sourcePdfs && <SignedPdfNotice sources={sourcePdfs} />}
 
         {children}
       </div>

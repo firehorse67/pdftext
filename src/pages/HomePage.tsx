@@ -19,8 +19,7 @@ export function HomePage() {
   const filteredTools = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     return PDF_TOOLS.filter((tool) => {
-      const matchesCategory =
-        selectedCategory === 'all' || tool.category === selectedCategory;
+      const matchesCategory = selectedCategory === 'all' || tool.category === selectedCategory;
       const matchesSearch =
         !query ||
         tool.name.toLowerCase().includes(query) ||
@@ -63,7 +62,11 @@ export function HomePage() {
       {/* Filter Bar & Tool Directory */}
       <section id="tool-directory" className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
         <div className="mb-8 flex flex-col items-stretch justify-between gap-4 md:flex-row md:items-center">
-          <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Tool categories">
+          <div
+            className="flex flex-wrap items-center gap-2"
+            role="tablist"
+            aria-label="Tool categories"
+          >
             {CATEGORIES.map((category) => {
               const active = selectedCategory === category;
               return (
@@ -133,9 +136,7 @@ export function HomePage() {
                   <div className="mb-4 flex items-center justify-between gap-2">
                     <span
                       className={`flex h-10 w-10 items-center justify-center rounded-xl ${
-                        tool.isFeatured
-                          ? 'bg-brand text-white'
-                          : 'bg-brand-light text-brand'
+                        tool.isFeatured ? 'bg-brand text-white' : 'bg-brand-light text-brand'
                       }`}
                     >
                       <ToolIcon name={tool.iconName} />

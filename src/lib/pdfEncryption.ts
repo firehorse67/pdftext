@@ -22,7 +22,7 @@ import {
   PDFString,
   PDFWriter,
   PDFXRefStreamParser,
-} from 'pdf-lib';
+} from '@cantoo/pdf-lib';
 
 export type PdfEncryptionAlgorithm = 'aes-256' | 'rc4-128';
 export type PdfPasswordEncoding = 'latin1' | 'utf8';
@@ -33,10 +33,9 @@ type CryptMethod = 'identity' | 'rc4' | 'aesv2' | 'aesv3';
 /* ------------------------------------------------------------------ */
 
 const MD5_S = new Uint8Array([
-  7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
-  5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
-  4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
-  6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21,
+  7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14,
+  20, 5, 9, 14, 20, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 6, 10, 15, 21, 6,
+  10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21,
 ]);
 
 const MD5_K = Uint32Array.from({ length: 64 }, (_, i) =>
@@ -196,7 +195,11 @@ function importAesKey(key: Uint8Array): Promise<CryptoKey> {
 }
 
 /** AES-CBC with PKCS#7 padding (what PDF uses for strings and streams). */
-async function aesCbcEncrypt(key: Uint8Array, iv: Uint8Array, data: Uint8Array): Promise<Uint8Array> {
+async function aesCbcEncrypt(
+  key: Uint8Array,
+  iv: Uint8Array,
+  data: Uint8Array,
+): Promise<Uint8Array> {
   const out = await subtle().encrypt(
     { name: 'AES-CBC', iv: toBuffer(iv) },
     await importAesKey(key),
@@ -242,7 +245,11 @@ async function aesCbcDecryptNoPad(
 }
 
 /** AES-CBC with PKCS#7 padding, tolerant of the malformed padding some PDF writers produce. */
-async function aesCbcDecrypt(key: Uint8Array, iv: Uint8Array, data: Uint8Array): Promise<Uint8Array> {
+async function aesCbcDecrypt(
+  key: Uint8Array,
+  iv: Uint8Array,
+  data: Uint8Array,
+): Promise<Uint8Array> {
   try {
     const out = await subtle().decrypt(
       { name: 'AES-CBC', iv: toBuffer(iv) },
@@ -386,8 +393,11 @@ function computeLegacyFileKey(
     (permissionsP >>> 16) & 0xff,
     (permissionsP >>> 24) & 0xff,
   ]);
-  const extra = revision >= 4 && !encryptMetadata ? new Uint8Array([0xff, 0xff, 0xff, 0xff]) : EMPTY;
-  let digest = md5(concatBytes(paddedUser32.subarray(0, 32), ownerValueO.subarray(0, 32), pBytes, fileId0, extra));
+  const extra =
+    revision >= 4 && !encryptMetadata ? new Uint8Array([0xff, 0xff, 0xff, 0xff]) : EMPTY;
+  let digest = md5(
+    concatBytes(paddedUser32.subarray(0, 32), ownerValueO.subarray(0, 32), pBytes, fileId0, extra),
+  );
   if (revision >= 3) {
     for (let i = 0; i < 50; i++) {
       digest = md5(digest.subarray(0, keyLenBytes));
@@ -449,7 +459,15 @@ function authenticateLegacyPassword(
     }
   }
   const recoveredUserPadded = rc4(ownerRc4Key, acc);
-  const ownerKey = computeLegacyFileKey(recoveredUserPadded, o, p, fileId0, r, keyLenBytes, encryptMetadata);
+  const ownerKey = computeLegacyFileKey(
+    recoveredUserPadded,
+    o,
+    p,
+    fileId0,
+    r,
+    keyLenBytes,
+    encryptMetadata,
+  );
   if (equalBytePrefix(computeLegacyUserValue(ownerKey, fileId0, r), u, compareLen)) {
     return { fileKey: ownerKey, role: 'owner' };
   }
@@ -500,7 +518,10 @@ async function authenticateAes256Password(
   const ownerHash = await computeAes256Hash(pwd, o.subarray(32, 40), u48, r);
   if (equalBytePrefix(ownerHash, o, 32)) {
     const keyKey = await computeAes256Hash(pwd, o.subarray(40, 48), u48, r);
-    return { fileKey: await aesCbcDecryptNoPad(keyKey, ZERO_IV, oe.subarray(0, 32)), role: 'owner' };
+    return {
+      fileKey: await aesCbcDecryptNoPad(keyKey, ZERO_IV, oe.subarray(0, 32)),
+      role: 'owner',
+    };
   }
 
   const userHash = await computeAes256Hash(pwd, u.subarray(32, 40), EMPTY, r);
@@ -543,7 +564,11 @@ function lookupBytes(dict: PDFDict, key: string): Uint8Array {
   return value instanceof PDFString || value instanceof PDFHexString ? value.asBytes() : EMPTY;
 }
 
-function resolveCryptMethod(encryptDict: PDFDict, v: number, filterKey: 'StmF' | 'StrF'): CryptMethod {
+function resolveCryptMethod(
+  encryptDict: PDFDict,
+  v: number,
+  filterKey: 'StmF' | 'StrF',
+): CryptMethod {
   if (v < 4) return 'rc4';
   const filterName = encryptDict.lookup(PDFName.of(filterKey));
   if (!(filterName instanceof PDFName) || filterName === PDFName.of('Identity')) return 'identity';
@@ -622,7 +647,10 @@ export function assertSupportedSecurity(info: StandardSecurityInfo): void {
       `This PDF uses ${info.filter} certificate security, which needs the recipient's digital ID. Only password-protected PDFs can be unlocked here.`,
     );
   }
-  const supported = (info.v >= 1 && info.v <= 2 && info.r <= 3) || (info.v === 4 && info.r === 4) || (info.v === 5 && (info.r === 5 || info.r === 6));
+  const supported =
+    (info.v >= 1 && info.v <= 2 && info.r <= 3) ||
+    (info.v === 4 && info.r === 4) ||
+    (info.v === 5 && (info.r === 5 || info.r === 6));
   if (!supported) {
     throw new Error(`Unsupported PDF encryption (V=${info.v}, R=${info.r}).`);
   }
@@ -642,7 +670,10 @@ export async function authenticateStandardPassword(
 ): Promise<PdfAuthResult | null> {
   assertSupportedSecurity(info);
   if (info.r >= 5) return authenticateAes256Password(password, info);
-  const encodings: PdfPasswordEncoding[] = /[^\x00-\x7f]/.test(password) ? ['latin1', 'utf8'] : ['latin1'];
+  // oxlint-disable-next-line no-control-regex -- matches any non-ASCII character
+  const encodings: PdfPasswordEncoding[] = /[^\x00-\x7f]/.test(password)
+    ? ['latin1', 'utf8']
+    : ['latin1'];
   for (const encoding of encodings) {
     const result = authenticateLegacyPassword(password, info, encoding);
     if (result) return result;
@@ -656,7 +687,12 @@ export async function authenticateStandardPassword(
 
 const AES_SALT = new Uint8Array([0x73, 0x41, 0x6c, 0x54]); // "sAlT"
 
-function objectKey(method: CryptMethod, fileKey: Uint8Array, objNum: number, genNum: number): Uint8Array {
+function objectKey(
+  method: CryptMethod,
+  fileKey: Uint8Array,
+  objNum: number,
+  genNum: number,
+): Uint8Array {
   if (method === 'aesv3') return fileKey;
   const suffix = new Uint8Array([
     objNum & 0xff,
@@ -782,11 +818,18 @@ export async function decryptStandardEncryptedPdf(
     internals.skipWhitespaceAndComments();
     internals.matchKeyword(ENDOBJ_KEYWORD);
 
-    const type = object instanceof PDFRawStream ? object.dict.lookup(PDFName.of('Type')) : undefined;
+    const type =
+      object instanceof PDFRawStream ? object.dict.lookup(PDFName.of('Type')) : undefined;
     if (object instanceof PDFRawStream && type === PDFName.of('ObjStm')) {
       const decrypted = PDFRawStream.of(
         object.dict,
-        await decryptBytes(info.streamMethod, fileKey, ref.objectNumber, ref.generationNumber, object.contents),
+        await decryptBytes(
+          info.streamMethod,
+          fileKey,
+          ref.objectNumber,
+          ref.generationNumber,
+          object.contents,
+        ),
       );
       const context = internals.context;
       const assign = context.assign.bind(context);
@@ -795,7 +838,10 @@ export async function decryptStandardEncryptedPdf(
         assign(innerRef, innerObj);
       };
       try {
-        await PDFObjectStreamParser.forStream(decrypted, internals.shouldWaitForTick).parseIntoContext();
+        await PDFObjectStreamParser.forStream(
+          decrypted,
+          internals.shouldWaitForTick,
+        ).parseIntoContext();
       } finally {
         delete (context as Partial<PDFContext>).assign;
       }
@@ -898,7 +944,16 @@ export async function encryptPdfDocument(
     );
 
     const permsBlock = concatBytes(
-      new Uint8Array([P & 0xff, (P >>> 8) & 0xff, (P >>> 16) & 0xff, (P >>> 24) & 0xff, 0xff, 0xff, 0xff, 0xff]),
+      new Uint8Array([
+        P & 0xff,
+        (P >>> 8) & 0xff,
+        (P >>> 16) & 0xff,
+        (P >>> 24) & 0xff,
+        0xff,
+        0xff,
+        0xff,
+        0xff,
+      ]),
       new Uint8Array([0x54, 0x61, 0x64, 0x62]), // "T" (metadata encrypted) + "adb"
       randomBytes(4),
     );
@@ -929,7 +984,12 @@ export async function encryptPdfDocument(
     method = 'rc4';
     const revision = 3;
     const keyLenBytes = 16;
-    const O = computeLegacyOwnerValue(options.userPassword, options.ownerPassword, revision, keyLenBytes);
+    const O = computeLegacyOwnerValue(
+      options.userPassword,
+      options.ownerPassword,
+      revision,
+      keyLenBytes,
+    );
     fileKey = computeLegacyFileKey(
       padPdfPassword(options.userPassword),
       O,

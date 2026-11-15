@@ -114,6 +114,7 @@ export function WatermarkPdfPage() {
       iconName="Stamp"
       categoryLabel="Security"
       error={error}
+      sourcePdfs={[loadedDoc?.buffer]}
       steps={[
         {
           title: 'Upload PDF',
@@ -121,7 +122,8 @@ export function WatermarkPdfPage() {
         },
         {
           title: 'Style Watermark',
-          description: 'Set custom watermark wording, optional PNG logo, placement, color, and opacity.',
+          description:
+            'Set custom watermark wording, optional PNG logo, placement, color, and opacity.',
         },
         {
           title: 'Apply & Save',
@@ -301,7 +303,9 @@ export function WatermarkPdfPage() {
                         setResultBytes(null);
                       }}
                       className={`h-7 w-7 rounded-full border-2 transition ${
-                        colorHex === swatch ? 'scale-110 border-slate-900' : 'border-white shadow-xs'
+                        colorHex === swatch
+                          ? 'scale-110 border-slate-900'
+                          : 'border-white shadow-xs'
                       }`}
                       style={{ backgroundColor: swatch }}
                       aria-label={`Color ${swatch}`}

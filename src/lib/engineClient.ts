@@ -35,7 +35,9 @@ function getWorker(): Worker | null {
   if (typeof Worker === 'undefined') return null;
   if (worker) return worker;
   try {
-    worker = new Worker(new URL('../workers/pdfEngine.worker.ts', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('../workers/pdfEngine.worker.ts', import.meta.url), {
+      type: 'module',
+    });
   } catch {
     return null;
   }
@@ -55,7 +57,9 @@ function getWorker(): Worker | null {
   };
   worker.onerror = (event) => {
     event.preventDefault();
-    failAll(`The PDF engine stopped unexpectedly${event.message ? `: ${event.message}` : ''}. Please try again.`);
+    failAll(
+      `The PDF engine stopped unexpectedly${event.message ? `: ${event.message}` : ''}. Please try again.`,
+    );
     worker?.terminate();
     worker = null;
   };
@@ -91,6 +95,7 @@ function callEngine(name: EngineFunctionName, args: unknown[]): Promise<unknown>
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve, reject, callbacks });
     try {
+      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- Worker.postMessage has no target origin
       target.postMessage({ id, name, args: sendArgs } satisfies EngineRequest);
     } catch {
       // Something in the arguments can't be cloned; run it here instead.
@@ -124,5 +129,6 @@ export const inspectPdfFormFields = bind('inspectPdfFormFields');
 export const editPdfBuffer = bind('editPdfBuffer');
 export const extractPdfNotes = bind('extractPdfNotes');
 export const savePdfWithNotes = bind('savePdfWithNotes');
+export const inspectDigitalSignatures = bind('inspectDigitalSignatures');
 
 export const extractDocumentLayout = bind('extractDocumentLayout');

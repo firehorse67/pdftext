@@ -161,14 +161,17 @@ export function MergePdfPage() {
       description="Combine multiple PDF files into one ordered document in seconds—processed 100% locally in your browser."
       iconName="Layers"
       error={error}
+      sourcePdfs={items.map((item) => item.buffer)}
       steps={[
         {
           title: 'Select or Drop PDFs',
-          description: 'Pick multiple PDF files at once or load the sample documents into the queue.',
+          description:
+            'Pick multiple PDF files at once or load the sample documents into the queue.',
         },
         {
           title: 'Arrange File Order',
-          description: 'Drag and drop items or use Move Up/Down controls to set the exact sequence.',
+          description:
+            'Drag and drop items or use Move Up/Down controls to set the exact sequence.',
         },
         {
           title: 'Merge & Download',
@@ -191,7 +194,9 @@ export function MergePdfPage() {
       {items.length === 0 ? (
         <PdfDropzone
           iconName="Layers"
-          heading={isLoading ? 'Reading selected PDF files...' : 'Select multiple PDFs or drop them here'}
+          heading={
+            isLoading ? 'Reading selected PDF files...' : 'Select multiple PDFs or drop them here'
+          }
           hint="Queue as many PDF files as you need, drag them into the exact order, and combine them locally."
           buttonLabel="Choose PDF Files"
           sampleLabel="Load Sample PDFs (2 Files)"

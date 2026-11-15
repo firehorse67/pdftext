@@ -72,25 +72,22 @@ export function SignPdfPage() {
     }
   }, []);
 
-  const renderTypedSignatureToCanvas = useCallback(
-    (name: string, color: string) => {
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      if (!name.trim()) {
-        setSigPreviewUrl('');
-        return;
-      }
-      ctx.fillStyle = color;
-      ctx.font = 'italic 44px Georgia, "Times New Roman", serif';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(name.trim(), 24, canvas.height / 2);
-      setSigPreviewUrl(canvas.toDataURL('image/png'));
-    },
-    [],
-  );
+  const renderTypedSignatureToCanvas = useCallback((name: string, color: string) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (!name.trim()) {
+      setSigPreviewUrl('');
+      return;
+    }
+    ctx.fillStyle = color;
+    ctx.font = 'italic 44px Georgia, "Times New Roman", serif';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(name.trim(), 24, canvas.height / 2);
+    setSigPreviewUrl(canvas.toDataURL('image/png'));
+  }, []);
 
   useEffect(() => {
     if (sigMode === 'type') {
@@ -179,8 +176,14 @@ export function SignPdfPage() {
     const el = placementStageRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    const xRatio = Math.min(0.95, Math.max(0.05, (e.clientX - rect.left) / Math.max(1, rect.width)));
-    const yRatio = Math.min(0.95, Math.max(0.05, (e.clientY - rect.top) / Math.max(1, rect.height)));
+    const xRatio = Math.min(
+      0.95,
+      Math.max(0.05, (e.clientX - rect.left) / Math.max(1, rect.width)),
+    );
+    const yRatio = Math.min(
+      0.95,
+      Math.max(0.05, (e.clientY - rect.top) / Math.max(1, rect.height)),
+    );
     setCustomCoords({ xRatio, yRatio });
     setResultBytes(null);
   };
@@ -282,14 +285,17 @@ export function SignPdfPage() {
       iconName="PenTool"
       categoryLabel="Security"
       error={error}
+      sourcePdfs={[loadedDoc?.buffer]}
       steps={[
         {
           title: 'Upload Contract or PDF',
-          description: 'Open your PDF privately — documents and signatures stay strictly in memory.',
+          description:
+            'Open your PDF privately — documents and signatures stay strictly in memory.',
         },
         {
           title: 'Draw or Type & Click-to-Place',
-          description: 'Create your signature, pick presets or click exact coordinates directly on the page.',
+          description:
+            'Create your signature, pick presets or click exact coordinates directly on the page.',
         },
         {
           title: 'Stamp & Download',
@@ -411,7 +417,11 @@ export function SignPdfPage() {
                   }`}
                 />
                 <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50 px-3 py-1.5 text-[11px] text-slate-500">
-                  <span>{sigMode === 'draw' ? 'Sign with mouse or touch above' : 'Live signature preview'}</span>
+                  <span>
+                    {sigMode === 'draw'
+                      ? 'Sign with mouse or touch above'
+                      : 'Live signature preview'}
+                  </span>
                   <div className="flex items-center gap-1.5">
                     {['#0f172a', '#007a00', '#334155'].map((c) => (
                       <button
@@ -629,7 +639,10 @@ export function SignPdfPage() {
                             : 'border-slate-200 bg-white hover:border-slate-300'
                         }`}
                       >
-                        <PageThumbnailGraphic dataUrl={thumb.dataUrl} pageNumber={thumb.pageNumber} />
+                        <PageThumbnailGraphic
+                          dataUrl={thumb.dataUrl}
+                          pageNumber={thumb.pageNumber}
+                        />
                         <div className="mt-1 flex items-center justify-between text-[10px] font-semibold text-slate-700">
                           <span>Page {thumb.pageNumber}</span>
                           {isTargeted && (

@@ -1,4 +1,4 @@
-import { PDFDocument, degrees } from 'pdf-lib';
+import { PDFDocument, degrees } from '@cantoo/pdf-lib';
 
 export type SplitMode = 'extract-single' | 'split-ranges' | 'every-page';
 

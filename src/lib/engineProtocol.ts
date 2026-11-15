@@ -31,6 +31,7 @@ export const SUITE_FUNCTIONS = [
   'editPdfBuffer',
   'extractPdfNotes',
   'savePdfWithNotes',
+  'inspectDigitalSignatures',
 ] as const;
 
 export const TEXT_FUNCTIONS = ['extractDocumentLayout'] as const;
@@ -76,7 +77,8 @@ export function mapArgFunctions(
     if (test(arg)) return mapFn(arg);
     if (isPlainObject(arg)) {
       const copy: Record<string, unknown> = {};
-      for (const [key, value] of Object.entries(arg)) copy[key] = test(value) ? mapFn(value) : value;
+      for (const [key, value] of Object.entries(arg))
+        copy[key] = test(value) ? mapFn(value) : value;
       return copy;
     }
     return arg;
@@ -84,7 +86,11 @@ export function mapArgFunctions(
 }
 
 /** Collects the ArrayBuffers inside a result so they can be transferred rather than copied. */
-export function collectTransferables(value: unknown, found = new Set<ArrayBuffer>(), depth = 0): ArrayBuffer[] {
+export function collectTransferables(
+  value: unknown,
+  found = new Set<ArrayBuffer>(),
+  depth = 0,
+): ArrayBuffer[] {
   if (depth > 4 || value === null || typeof value !== 'object') return Array.from(found);
   if (value instanceof ArrayBuffer) {
     found.add(value);

@@ -146,7 +146,8 @@ export const PDF_TOOLS: PdfToolMeta[] = [
     name: 'OCR PDF',
     slug: '/ocr-pdf',
     category: 'convert',
-    description: 'Extract selectable, searchable text from scanned documents using client-side OCR.',
+    description:
+      'Extract selectable, searchable text from scanned documents using client-side OCR.',
     iconName: 'ScanText',
     isReady: true,
   },
