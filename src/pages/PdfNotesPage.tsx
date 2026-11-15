@@ -411,22 +411,6 @@ export function PdfNotesPage() {
       categoryLabel="Organize"
       error={error}
       sourcePdfs={[loadedDoc?.buffer]}
-      steps={[
-        {
-          title: 'Open Any PDF',
-          description:
-            'View locally in Chrome/Firefox or open directly as your default desktop PDF Viewer.',
-        },
-        {
-          title: 'Pin Sticky Notes',
-          description: 'Switch to Add Note mode and click anywhere on a page to attach comments.',
-        },
-        {
-          title: 'Save Interoperable PDF or Markdown',
-          description:
-            'Writes native /Annots sticky notes readable in Okular, Acrobat, and Chrome, plus .md digests.',
-        },
-      ]}
     >
       {!loadedDoc && !isLoadingDoc && (
         <PdfDropzone

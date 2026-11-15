@@ -15,7 +15,8 @@ interface OrganizeToolShellProps {
   description: string;
   iconName: PdfToolMeta['iconName'];
   categoryLabel?: string;
-  steps: [HowItWorksStep, HowItWorksStep, HowItWorksStep];
+  /** Optional "How it works" cards shown below the workspace. */
+  steps?: [HowItWorksStep, HowItWorksStep, HowItWorksStep];
   error: string | null;
   /** PDFs this tool will re-save; shows a warning if any carries a digital signature. */
   sourcePdfs?: ReadonlyArray<ArrayBuffer | Uint8Array | null | undefined>;
@@ -81,23 +82,25 @@ export function OrganizeToolShell({
         {children}
       </div>
 
-      <section className="mt-14">
-        <h2 className="text-center text-xl font-extrabold text-slate-900">How {title} Works</h2>
-        <div className="mt-6 grid gap-5 sm:grid-cols-3">
-          {steps.map((step, index) => (
-            <div
-              key={step.title}
-              className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-2xs"
-            >
-              <span className="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-brand-light text-sm font-bold text-brand-dark ring-1 ring-brand-border">
-                {index + 1}
-              </span>
-              <h3 className="mt-3 text-sm font-bold text-slate-900">{step.title}</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{step.description}</p>
-            </div>
-          ))}
-        </div>
-      </section>
+      {steps && (
+        <section className="mt-14">
+          <h2 className="text-center text-xl font-extrabold text-slate-900">How {title} Works</h2>
+          <div className="mt-6 grid gap-5 sm:grid-cols-3">
+            {steps.map((step, index) => (
+              <div
+                key={step.title}
+                className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-2xs"
+              >
+                <span className="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-brand-light text-sm font-bold text-brand-dark ring-1 ring-brand-border">
+                  {index + 1}
+                </span>
+                <h3 className="mt-3 text-sm font-bold text-slate-900">{step.title}</h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{step.description}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
