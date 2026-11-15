@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'pdftext-offline-v5';
+const CACHE_VERSION = 'pdftext-offline-v6';
 const APP_SHELL = [
   '/',
   '/index.html',

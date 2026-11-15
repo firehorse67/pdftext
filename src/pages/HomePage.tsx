@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Search, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowRight, MessageSquareText, Search, ShieldCheck, Sparkles } from 'lucide-react';
 import { CATEGORY_LABELS, PDF_TOOLS, type ToolCategory } from '../data/tools';
 import { ToolIcon } from '../components/ToolIcon';
 
@@ -32,24 +32,14 @@ export function HomePage() {
 
   return (
     <div>
-      {/* Hero Section */}
+      {/* Header Section */}
       <section className="border-b border-slate-200 bg-white">
-        <div className="mx-auto max-w-6xl px-4 py-14 text-center sm:px-6 sm:py-16">
-          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-brand-border bg-brand-light px-4 py-1.5 text-xs font-semibold text-brand-dark">
-            No accounts required. Free in-browser PDF tools.
-          </div>
-
-          <h1 className="mx-auto max-w-3xl text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">
-            Every PDF tool you need.{' '}
-            <span className="block text-brand">Built with privacy in mind.</span>
+        <div className="mx-auto max-w-6xl px-4 py-8 text-center sm:px-6 sm:py-10">
+          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+            PDF Tools
           </h1>
 
-          <p className="mx-auto mt-5 max-w-2xl text-base text-slate-600 sm:text-lg">
-            PDFtext processes your documents directly in your browser so your files stay on your
-            device. Fast, free, and secure tools with zero server uploads.
-          </p>
-
-          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
             <Link
               to="/pdf-to-text"
               className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-hover"
@@ -58,34 +48,14 @@ export function HomePage() {
               <span>Open PDF to Plain Text</span>
               <ArrowRight className="h-4 w-4" />
             </Link>
-            <a
-              href="#tool-directory"
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 shadow-xs transition hover:border-slate-300 hover:bg-slate-50"
+            <Link
+              to="/pdf-notes"
+              className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-hover"
             >
-              <span>Browse All {PDF_TOOLS.length} Tools</span>
-            </a>
-          </div>
-
-          {/* 3 Privacy Cards */}
-          <div className="mx-auto mt-10 grid max-w-4xl gap-4 text-left sm:grid-cols-3">
-            <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-5">
-              <h2 className="text-sm font-bold text-brand">In-Browser Execution</h2>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
-                All tools run locally in your browser memory via PDF.js, pdf-lib, and WebAssembly.
-              </p>
-            </div>
-            <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-5">
-              <h2 className="text-sm font-bold text-brand">100% Private &amp; Safe</h2>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
-                Documents never leave your computer or phone. Zero cloud storage or third-party tracking.
-              </p>
-            </div>
-            <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-5">
-              <h2 className="text-sm font-bold text-brand">Wiki &amp; AI Ready Text</h2>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
-                Reconstruct clean paragraphs and bullet lists from lengthy PDFs for instant search and AI querying.
-              </p>
-            </div>
+              <MessageSquareText className="h-4 w-4" />
+              <span>PDF Viewer and Notes</span>
+              <ArrowRight className="h-4 w-4" />
+            </Link>
           </div>
         </div>
       </section>
