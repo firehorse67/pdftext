@@ -5,8 +5,8 @@ import {
   PageThumbnailGraphic,
   PdfDropzone,
 } from '../components/OrganizeToolShell';
+import { addPageNumbersToPdf } from '../lib/engineClient';
 import {
-  addPageNumbersToPdf,
   formatPageNumberLabel,
   type PageNumberFormat,
   type PageNumberPosition,

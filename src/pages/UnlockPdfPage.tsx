@@ -1,13 +1,8 @@
 import { useCallback, useState } from 'react';
 import { CheckCircle2, Download, KeyRound, Loader2, RotateCcw, Unlock } from 'lucide-react';
 import { OrganizeToolShell, PdfDropzone } from '../components/OrganizeToolShell';
-import { getPdfPageCount } from '../lib/pdfOrganizeEngine';
-import {
-  inspectPdfSecurity,
-  protectPdfBuffer,
-  unlockPdfBuffer,
-  type PdfSecurityInfo,
-} from '../lib/pdfSuiteEngine';
+import { getPdfPageCount, inspectPdfSecurity, protectPdfBuffer, unlockPdfBuffer } from '../lib/engineClient';
+import { type PdfSecurityInfo } from '../lib/pdfSuiteEngine';
 import {
   deriveOutputFileName,
   formatBytes,

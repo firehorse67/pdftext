@@ -125,9 +125,15 @@ Read the complete step-by-step guide in the **[User Manual (`docs/USER_MANUAL.md
 
 ```bash
 npm run dev      # Start Vite development server with HMR (default port 5173)
-npm test         # Run Vitest unit test suite (36 tests across 3 engines)
+npm test         # Run Vitest unit test suite (39 tests across the engines and worker client)
 npm run build    # Type-check with TypeScript and build dist/
 ```
+
+### Architecture notes
+
+- **Engines run in a Web Worker.** `src/lib/engineClient.ts` exposes the pdf-lib engines and text extraction with their usual signatures but runs them in `src/workers/pdfEngine.worker.ts`, so large PDFs don't freeze the window. Rendering that needs a canvas (thumbnails, page images, flattening) stays on the main thread. Pages import processing functions from `engineClient`, and types and synchronous helpers from the engine modules.
+- **Open PDFs with `openPdfDocument()`** from `src/lib/pdfWorker.ts` and release them with `loadingTask.destroy()`.
+- **Production builds** add a Content Security Policy (inline scripts allowed by hash) and inject the full asset list into the service worker for offline use; see `vite.config.ts`.
 
 ---
 

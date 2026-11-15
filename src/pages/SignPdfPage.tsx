@@ -13,7 +13,8 @@ import {
   PageThumbnailGraphic,
   PdfDropzone,
 } from '../components/OrganizeToolShell';
-import { signPdfBuffer, type SignaturePosition } from '../lib/pdfSuiteEngine';
+import { signPdfBuffer } from '../lib/engineClient';
+import { type SignaturePosition } from '../lib/pdfSuiteEngine';
 import {
   deriveOutputFileName,
   formatBytes,

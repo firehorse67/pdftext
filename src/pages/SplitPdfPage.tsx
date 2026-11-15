@@ -13,11 +13,11 @@ import {
   PageThumbnailGraphic,
   PdfDropzone,
 } from '../components/OrganizeToolShell';
+import { splitPdfBuffer } from '../lib/engineClient';
 import {
   buildZipArchive,
   formatPageNumbersToRange,
   parsePageRangeGroups,
-  splitPdfBuffer,
   type SplitMode,
   type SplitPdfOutput,
 } from '../lib/pdfOrganizeEngine';

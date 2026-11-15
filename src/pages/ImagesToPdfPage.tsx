@@ -12,7 +12,8 @@ import {
   Upload,
 } from 'lucide-react';
 import { OrganizeToolShell } from '../components/OrganizeToolShell';
-import { imagesToPdfBuffer, type ImageInputItem } from '../lib/pdfSuiteEngine';
+import { imagesToPdfBuffer } from '../lib/engineClient';
+import { type ImageInputItem } from '../lib/pdfSuiteEngine';
 import { formatBytes, triggerBlobDownload } from '../lib/pdfThumbnails';
 
 interface QueuedImage extends ImageInputItem {

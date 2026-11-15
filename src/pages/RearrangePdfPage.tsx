@@ -17,7 +17,7 @@ import {
   PageThumbnailGraphic,
   PdfDropzone,
 } from '../components/OrganizeToolShell';
-import { rearrangePdfPages } from '../lib/pdfOrganizeEngine';
+import { rearrangePdfPages } from '../lib/engineClient';
 import {
   formatBytes,
   renderPdfThumbnails,

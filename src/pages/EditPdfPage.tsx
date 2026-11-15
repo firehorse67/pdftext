@@ -16,19 +16,14 @@ import {
   Type,
 } from 'lucide-react';
 import { OrganizeToolShell, PdfDropzone } from '../components/OrganizeToolShell';
+import { editPdfBuffer, extractDocumentLayout, inspectPdfFormFields } from '../lib/engineClient';
 import {
-  editPdfBuffer,
-  inspectPdfFormFields,
   type PdfEditFontFamily,
   type PdfEditOperation,
   type PdfFormFieldInfo,
   type PdfStampPreset,
 } from '../lib/pdfSuiteEngine';
-import {
-  extractDocumentLayout,
-  type ExtractedDocumentLayout,
-  type PositionedTextItem,
-} from '../lib/pdfToTextEngine';
+import { type ExtractedDocumentLayout, type PositionedTextItem } from '../lib/pdfToTextEngine';
 import {
   deriveOutputFileName,
   formatBytes,

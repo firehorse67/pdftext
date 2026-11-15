@@ -9,8 +9,9 @@ import {
   Search,
 } from 'lucide-react';
 import { OrganizeToolShell, PdfDropzone } from '../components/OrganizeToolShell';
-import { getPdfPageCount, parsePageRangeGroups } from '../lib/pdfOrganizeEngine';
-import { extractDocumentLayout, formatExtractedLayout } from '../lib/pdfToTextEngine';
+import { extractDocumentLayout, getPdfPageCount } from '../lib/engineClient';
+import { parsePageRangeGroups } from '../lib/pdfOrganizeEngine';
+import { formatExtractedLayout } from '../lib/pdfToTextEngine';
 import {
   deriveOutputFileName,
   formatBytes,

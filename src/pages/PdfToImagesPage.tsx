@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
 import { Archive, Download, Image as ImageIcon, Loader2, RotateCcw } from 'lucide-react';
 import { OrganizeToolShell, PdfDropzone } from '../components/OrganizeToolShell';
-import { buildZipArchive, getPdfPageCount } from '../lib/pdfOrganizeEngine';
+import { getPdfPageCount } from '../lib/engineClient';
+import { buildZipArchive } from '../lib/pdfOrganizeEngine';
 import { renderPdfPagesToImages, type RenderedPdfImage } from '../lib/pdfSuiteEngine';
 import {
   formatBytes,

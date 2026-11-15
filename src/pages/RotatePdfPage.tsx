@@ -11,7 +11,7 @@ import {
   PageThumbnailGraphic,
   PdfDropzone,
 } from '../components/OrganizeToolShell';
-import { rotatePdfPages } from '../lib/pdfOrganizeEngine';
+import { rotatePdfPages } from '../lib/engineClient';
 import {
   formatBytes,
   renderPdfThumbnails,

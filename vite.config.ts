@@ -82,6 +82,9 @@ export default defineConfig({
   optimizeDeps: {
     exclude: ['pdfjs-dist'],
   },
+  worker: {
+    format: 'es',
+  },
   build: {
     chunkSizeWarningLimit: 600,
     rollupOptions: {

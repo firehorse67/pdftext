@@ -21,17 +21,9 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { OrganizeToolShell, PdfDropzone } from '../components/OrganizeToolShell';
-import {
-  extractPdfNotes,
-  formatPdfNotesDigest,
-  savePdfWithNotes,
-  type PdfNoteItem,
-} from '../lib/pdfSuiteEngine';
-import {
-  extractDocumentLayout,
-  type ExtractedDocumentLayout,
-  type ExtractedPageLayout,
-} from '../lib/pdfToTextEngine';
+import { extractDocumentLayout, extractPdfNotes, savePdfWithNotes } from '../lib/engineClient';
+import { formatPdfNotesDigest, type PdfNoteItem } from '../lib/pdfSuiteEngine';
+import { type ExtractedDocumentLayout, type ExtractedPageLayout } from '../lib/pdfToTextEngine';
 import {
   deriveOutputFileName,
   formatBytes,

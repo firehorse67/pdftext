@@ -1,12 +1,8 @@
 import { useCallback, useState } from 'react';
 import { CheckCircle2, Download, Loader2, Minimize2, RotateCcw } from 'lucide-react';
 import { OrganizeToolShell, PdfDropzone } from '../components/OrganizeToolShell';
-import {
-  compressPdfBuffer,
-  rasterizeAndCompressPdfInBrowser,
-  type CompressPdfResult,
-} from '../lib/pdfSuiteEngine';
-import { getPdfPageCount } from '../lib/pdfOrganizeEngine';
+import { compressPdfBuffer, getPdfPageCount } from '../lib/engineClient';
+import { rasterizeAndCompressPdfInBrowser, type CompressPdfResult } from '../lib/pdfSuiteEngine';
 import {
   deriveOutputFileName,
   formatBytes,
