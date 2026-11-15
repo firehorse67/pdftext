@@ -642,6 +642,7 @@ export async function authenticateStandardPassword(
 ): Promise<PdfAuthResult | null> {
   assertSupportedSecurity(info);
   if (info.r >= 5) return authenticateAes256Password(password, info);
+  // oxlint-disable-next-line no-control-regex -- matches any non-ASCII character
   const encodings: PdfPasswordEncoding[] = /[^\x00-\x7f]/.test(password) ? ['latin1', 'utf8'] : ['latin1'];
   for (const encoding of encodings) {
     const result = authenticateLegacyPassword(password, info, encoding);

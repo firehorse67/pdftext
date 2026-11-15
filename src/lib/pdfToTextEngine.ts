@@ -623,7 +623,7 @@ function collectRepeatedBannerSignatures(
         trimmed.length < 8 ||
         trimmed.length > 115 ||
         BULLET_LINE_RE.test(trimmed) ||
-        /\.$/.test(trimmed)
+        trimmed.endsWith('.')
       ) {
         continue;
       }
@@ -689,7 +689,7 @@ function stripMidPageBannersAndCustomPhrases(
       const trimmed = line.text.trim();
       const lower = trimmed.toLowerCase();
       const matchesCustom =
-        customPhrases.length > 0 && customPhrases.some((phrase) => lower.includes(phrase));
+        customPhrases.some((phrase) => lower.includes(phrase));
       const matchesBanner =
         repeatedBanners.size > 0 &&
         repeatedBanners.has(normalizeMarginSignature(trimmed));
@@ -730,7 +730,7 @@ function buildChartRegions(boxes: GraphicBox[], pageWidth: number): ChartRegion[
   }
 
   // Merge nearby vector boxes into connected clusters (e.g. chart frame + bars)
-  const visited = new Array(vectorCandidates.length).fill(false);
+  const visited: boolean[] = Array.from({ length: vectorCandidates.length }, () => false);
   const vectorRegions: ChartRegion[] = [];
   const mergeMargin = 24;
 
@@ -998,7 +998,7 @@ function groupLeftColumnCells(
     const gap = line.baselineY - prevLine.baselineY;
     const ruleBetween = hasHorizontalRuleBetween(prevLine, line, boxes, minRuleWidth);
     const currStartsLowerOrParen = /^[a-z(]/.test(trimmed);
-    const prevEndsConnector = /(?:\b(?:and|or)|[\/-])$/i.test(prevText);
+    const prevEndsConnector = /(?:\b(?:and|or)|[/-])$/i.test(prevText);
 
     if (
       !ruleBetween &&
@@ -1283,7 +1283,7 @@ function isHeadingLine(
   if (/^[a-z]/.test(text)) return false;
 
   const words = text.split(/\s+/);
-  if (/\.$/.test(text) && words.length >= 3) return false;
+  if (text.endsWith('.') && words.length >= 3) return false;
   if (!line.isBold && words.length > 12) return false;
 
   const isSignificantlyLarger =
@@ -1294,7 +1294,7 @@ function isHeadingLine(
   const isCompactBold =
     line.isBold &&
     line.right - line.x < colWidth * 0.85 &&
-    !/\.$/.test(text) &&
+    !text.endsWith('.') &&
     words.length <= 12;
 
   return isSignificantlyLarger || isCompactBold;

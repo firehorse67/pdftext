@@ -91,6 +91,7 @@ function callEngine(name: EngineFunctionName, args: unknown[]): Promise<unknown>
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve, reject, callbacks });
     try {
+      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- Worker.postMessage has no target origin
       target.postMessage({ id, name, args: sendArgs } satisfies EngineRequest);
     } catch {
       // Something in the arguments can't be cloned; run it here instead.

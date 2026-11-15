@@ -56,6 +56,7 @@ function toWinAnsiSafeText(input: string): string {
     .replace(/[\u2013\u2014]/g, '-')
     .replace(/\u2026/g, '...')
     .replace(/\u2022/g, '*')
+    // oxlint-disable-next-line no-control-regex -- deliberately keeps tab/LF/CR and strips other control characters
     .replace(/[^\x09\x0A\x0D\x20-\xFF]/g, '');
 }
 

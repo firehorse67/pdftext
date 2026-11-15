@@ -209,7 +209,7 @@ describe('pdfSuiteEngine', () => {
     await expect(PDFDocument.load(locked)).rejects.toThrow(/encrypted/i);
 
     // Independent verification via PDF.js standard security handler
-    await expect(pdfjsLib.getDocument({ data: locked.slice() }).promise).rejects.toThrow();
+    await expect(pdfjsLib.getDocument({ data: locked.slice() }).promise).rejects.toThrow(/password/i);
     const pdfJsDoc = await pdfjsLib.getDocument({
       data: locked.slice(),
       password: 'top-secret-password',
@@ -278,7 +278,7 @@ describe('pdfSuiteEngine', () => {
     expect(P & 16).toBe(0);
     expect(P & 512).toBe(512);
 
-    await expect(pdfjsLib.getDocument({ data: locked.slice() }).promise).rejects.toThrow();
+    await expect(pdfjsLib.getDocument({ data: locked.slice() }).promise).rejects.toThrow(/password/i);
     const pdfJsDoc = await pdfjsLib.getDocument({ data: locked.slice(), password: 'пароль-密码-🔒' }).promise;
     const text = await (await pdfJsDoc.getPage(1)).getTextContent();
     expect(text.items.length).toBeGreaterThan(0);
@@ -494,11 +494,11 @@ describe('pdfSuiteEngine', () => {
     const layoutTL = await extractDocumentLayout(toArrayBuffer(signedTopLeft));
     const layoutBR = await extractDocumentLayout(toArrayBuffer(signedBottomRight));
 
-    const itemTL = layoutTL.pages[0].items.find((it) =>
-      it.str.includes('Signed by Custom Pos Signer'),
+    const itemTL = layoutTL.pages[0].items.find((item) =>
+      item.str.includes('Signed by Custom Pos Signer'),
     );
-    const itemBR = layoutBR.pages[0].items.find((it) =>
-      it.str.includes('Signed by Custom Pos Signer'),
+    const itemBR = layoutBR.pages[0].items.find((item) =>
+      item.str.includes('Signed by Custom Pos Signer'),
     );
 
     expect(itemTL).toBeDefined();
@@ -568,7 +568,7 @@ describe('pdfSuiteEngine', () => {
     });
 
     const layout = await extractDocumentLayout(toArrayBuffer(edited));
-    const page1Strings = layout.pages[0].items.map((it) => it.str).join(' ');
+    const page1Strings = layout.pages[0].items.map((item) => item.str).join(' ');
     expect(page1Strings).toContain('Updated Heading Summary');
     expect(page1Strings).toContain('Inserted Custom Note 2026');
     expect(page1Strings).toContain('APPROVED');
@@ -604,7 +604,7 @@ describe('pdfSuiteEngine', () => {
     const afterFields = await inspectPdfFormFields(editedFlattened);
     expect(afterFields).toHaveLength(0);
     const layout = await extractDocumentLayout(toArrayBuffer(editedFlattened));
-    const page1Text = layout.pages[0].items.map((it) => it.str).join(' ');
+    const page1Text = layout.pages[0].items.map((item) => item.str).join(' ');
     expect(page1Text).toContain('Jane Citizen');
   });
 

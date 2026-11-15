@@ -20,10 +20,11 @@ import * as text from '../lib/pdfToTextEngine';
 declare const self: DedicatedWorkerGlobalScope;
 
 type AnyFunction = (...args: unknown[]) => unknown;
+const engines: Record<string, unknown> = { ...organize, ...suite, ...text };
 const handlers = new Map<string, AnyFunction>();
-for (const name of ORGANIZE_FUNCTIONS) handlers.set(name, organize[name] as AnyFunction);
-for (const name of SUITE_FUNCTIONS) handlers.set(name, suite[name] as AnyFunction);
-for (const name of TEXT_FUNCTIONS) handlers.set(name, text[name] as AnyFunction);
+for (const name of [...ORGANIZE_FUNCTIONS, ...SUITE_FUNCTIONS, ...TEXT_FUNCTIONS]) {
+  handlers.set(name, engines[name] as AnyFunction);
+}
 
 function post(message: EngineResponse, transfer: Transferable[] = []) {
   self.postMessage(message, transfer);
