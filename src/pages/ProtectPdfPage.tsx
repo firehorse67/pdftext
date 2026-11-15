@@ -2,7 +2,11 @@ import { useCallback, useState } from 'react';
 import { CheckCircle2, Download, Loader2, Lock, RotateCcw } from 'lucide-react';
 import { OrganizeToolShell, PdfDropzone } from '../components/OrganizeToolShell';
 import { getPdfPageCount } from '../lib/pdfOrganizeEngine';
-import { findUnsupportedPdfPasswordChars, protectPdfBuffer } from '../lib/pdfSuiteEngine';
+import {
+  findUnsupportedPdfPasswordChars,
+  protectPdfBuffer,
+  type PdfEncryptionAlgorithm,
+} from '../lib/pdfSuiteEngine';
 import {
   deriveOutputFileName,
   formatBytes,
@@ -24,6 +28,7 @@ export function ProtectPdfPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [ownerPassword, setOwnerPassword] = useState('');
   const [mode, setMode] = useState<'lock-cover' | 'metadata-shield'>('lock-cover');
+  const [encryption, setEncryption] = useState<PdfEncryptionAlgorithm>('aes-256');
   const [allowPrinting, setAllowPrinting] = useState(true);
   const [allowCopying, setAllowCopying] = useState(false);
   const [scrubMetadata, setScrubMetadata] = useState(true);
@@ -57,9 +62,10 @@ export function ProtectPdfPage() {
     }
   };
 
-  const unsupportedChars = findUnsupportedPdfPasswordChars(
-    userPassword + (mode === 'lock-cover' ? ownerPassword : ''),
-  );
+  const unsupportedChars =
+    encryption === 'rc4-128'
+      ? findUnsupportedPdfPasswordChars(userPassword + (mode === 'lock-cover' ? ownerPassword : ''))
+      : [];
 
   const handleLoadSample = async () => {
     const bytes = await generateSamplePdfBytes();
@@ -96,6 +102,7 @@ export function ProtectPdfPage() {
         allowCopying,
         scrubMetadata,
         mode,
+        encryption,
       });
       setResultBytes(protectedBytes);
     } catch (err) {
@@ -179,7 +186,7 @@ export function ProtectPdfPage() {
                 Standard Password Encryption (Recommended)
               </div>
               <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                Standard 128-bit (RC4) PDF encryption, so Adobe Acrobat, Okular, Chrome, and Edge ask for the password on open. Fine for keeping casual readers out; this older format can be brute-forced, so use a long password.
+                Standard PDF password encryption: Adobe Acrobat, Okular, Chrome, Firefox, and Edge ask for the password on open. The whole document is kept, including bookmarks and forms.
               </p>
             </button>
 
@@ -197,7 +204,7 @@ export function ProtectPdfPage() {
             >
               <div className="text-sm font-bold text-slate-900">Owner Permissions &amp; Metadata Shield</div>
               <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                Opens directly without a user prompt while encrypting streams under your owner password to enforce print/copy permission flags and scrub metadata.
+                Opens without a password, but the file is encrypted under your permissions password so viewers apply the print/copy limits. Viewers honour these limits voluntarily; they stop casual copying, not a determined user.
               </p>
             </button>
           </div>
@@ -261,10 +268,42 @@ export function ProtectPdfPage() {
 
             {unsupportedChars.length > 0 && (
               <p className="text-xs font-medium text-red-600">
-                PDF viewers can&apos;t reliably match these password characters: {unsupportedChars.join(' ')}.
-                Use letters, numbers, spaces and common symbols (accented letters like é are fine).
+                With RC4, PDF viewers can&apos;t reliably match these password characters:{' '}
+                {unsupportedChars.join(' ')}. Use letters, numbers, spaces and common symbols (accented letters
+                like é are fine), or switch to AES-256.
               </p>
             )}
+
+            <div>
+              <label className="block text-xs font-bold tracking-wider text-slate-500 uppercase">
+                Encryption
+              </label>
+              <div className="mt-1.5 flex flex-wrap gap-2">
+                {(
+                  [
+                    ['aes-256', 'AES-256 (Recommended)', 'Strong, modern. Any password characters.'],
+                    ['rc4-128', 'RC4 128-bit (Older viewers)', 'For readers older than ~2010. Weak; use a long password.'],
+                  ] as const
+                ).map(([value, label, hint]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => {
+                      setEncryption(value);
+                      setResultBytes(null);
+                    }}
+                    className={`rounded-lg border px-3 py-2 text-left transition ${
+                      encryption === value
+                        ? 'border-brand bg-brand-light'
+                        : 'border-slate-200 bg-white hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="text-xs font-bold text-slate-900">{label}</div>
+                    <div className="text-xs text-slate-500">{hint}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
 
             <div className="flex flex-wrap items-center gap-5 pt-1">
               <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">

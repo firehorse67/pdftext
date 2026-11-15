@@ -1,5 +1,14 @@
 import { readFileSync } from 'node:fs';
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, StandardFonts } from 'pdf-lib';
+import {
+  PDFArray,
+  PDFDict,
+  PDFDocument,
+  PDFHexString,
+  PDFName,
+  PDFNumber,
+  PDFString,
+  StandardFonts,
+} from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import {
   addPageNumbersToPdf,
@@ -32,6 +41,9 @@ const SAMPLE_1X1_PNG = Uint8Array.from(
 // Third-party fixtures encrypted by qpdf (independent of this codebase) with object streams:
 //   qpdf --object-streams=generate --allow-weak-crypto --encrypt user1 owner1 40 -- src.pdf rc4-40-objstm.pdf
 //   qpdf --object-streams=generate --allow-weak-crypto --encrypt user1 owner1 128 --use-aes=n -- src.pdf rc4-128-objstm.pdf
+//   qpdf --object-streams=generate --encrypt user1 owner1 128 --use-aes=y -- src.pdf aes-128-objstm.pdf
+//   qpdf --object-streams=generate --encrypt user1 owner1 256 -- src.pdf aes-256-objstm.pdf
+//   qpdf --object-streams=generate --allow-weak-crypto --encrypt user1 owner1 256 --force-R5 -- src.pdf aes-256-r5-objstm.pdf
 // src.pdf is the sample PDF titled "Encrypted Fixture" with one bookmark ("Chapter One").
 function loadFixture(name: string): Uint8Array {
   return new Uint8Array(readFileSync(new URL(`./fixtures/${name}`, import.meta.url)));
@@ -41,6 +53,12 @@ async function readEncryptP(bytes: Uint8Array): Promise<number> {
   const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
   const encrypt = doc.context.lookup(doc.context.trailerInfo.Encrypt, PDFDict);
   return encrypt.lookup(PDFName.of('P'), PDFNumber).asNumber();
+}
+
+function firstBookmarkTitle(doc: PDFDocument): string {
+  const outlines = doc.catalog.lookup(PDFName.of('Outlines'), PDFDict);
+  const title = outlines.lookup(PDFName.of('First'), PDFDict).lookup(PDFName.of('Title'));
+  return title instanceof PDFString || title instanceof PDFHexString ? title.decodeText() : '';
 }
 
 function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
@@ -215,7 +233,13 @@ describe('pdfSuiteEngine', () => {
     expect(unlockedLayout.pages[0].items.length).toBeGreaterThan(0);
   });
 
-  it.each(['rc4-40-objstm.pdf', 'rc4-128-objstm.pdf'])(
+  it.each([
+    'rc4-40-objstm.pdf',
+    'rc4-128-objstm.pdf',
+    'aes-128-objstm.pdf',
+    'aes-256-objstm.pdf',
+    'aes-256-r5-objstm.pdf',
+  ])(
     'unlocks third-party %s (object streams) with user or owner password, keeping document structure',
     async (fixture) => {
       const encrypted = loadFixture(fixture);
@@ -228,16 +252,78 @@ describe('pdfSuiteEngine', () => {
         expect(doc.isEncrypted).toBe(false);
         expect(doc.getPageCount()).toBe(2);
         expect(doc.getTitle()).toBe('Encrypted Fixture');
-        const outlines = doc.catalog.lookup(PDFName.of('Outlines'), PDFDict);
-        const first = outlines.lookup(PDFName.of('First'), PDFDict);
-        expect(first.lookup(PDFName.of('Title'))?.toString()).toContain('Chapter One');
+        expect(firstBookmarkTitle(doc)).toBe('Chapter One');
         const layout = await extractDocumentLayout(toArrayBuffer(unlocked));
         expect(layout.pages[0].items.length).toBeGreaterThan(0);
       }
     },
   );
 
-  it('keeps print/copy restrictions meaningful and accessibility extraction on', async () => {
+  it('AES-256 (default): opens in PDF.js with a Unicode password, enforces permissions, and unlocks with either password', async () => {
+    const sample = await generateSamplePdfBytes();
+    const locked = await protectPdfBuffer(sample, {
+      userPassword: 'пароль-密码-🔒',
+      ownerPassword: 'boss-pass',
+      allowPrinting: true,
+      allowCopying: false,
+      scrubMetadata: false,
+      mode: 'lock-cover',
+    });
+    const security = await inspectPdfSecurity(locked);
+    expect(security.encryptionLabel).toBe('AES-256');
+    expect(security.isPdfTextLocked).toBe(true);
+    const P = await readEncryptP(locked);
+    expect(P & 4).toBe(4);
+    expect(P & 16).toBe(0);
+    expect(P & 512).toBe(512);
+
+    await expect(pdfjsLib.getDocument({ data: locked.slice() }).promise).rejects.toThrow();
+    const pdfJsDoc = await pdfjsLib.getDocument({ data: locked.slice(), password: 'пароль-密码-🔒' }).promise;
+    const text = await (await pdfJsDoc.getPage(1)).getTextContent();
+    expect(text.items.length).toBeGreaterThan(0);
+
+    await expect(unlockPdfBuffer(locked, 'wrong')).rejects.toThrow(/Invalid password/i);
+    for (const password of ['пароль-密码-🔒', 'boss-pass']) {
+      expect((await PDFDocument.load(await unlockPdfBuffer(locked, password))).getPageCount()).toBe(2);
+    }
+  });
+
+  it('protects the whole document (bookmarks, title) and refuses already-encrypted input', async () => {
+    const source = await unlockPdfBuffer(loadFixture('aes-256-objstm.pdf'), 'user1');
+    await expect(
+      protectPdfBuffer(loadFixture('aes-256-objstm.pdf'), {
+        userPassword: 'x',
+        allowPrinting: true,
+        allowCopying: true,
+        scrubMetadata: false,
+      }),
+    ).rejects.toThrow(/already encrypted/i);
+
+    for (const encryption of ['aes-256', 'rc4-128'] as const) {
+      const locked = await protectPdfBuffer(source, {
+        userPassword: 'round-trip',
+        allowPrinting: true,
+        allowCopying: true,
+        scrubMetadata: false,
+        encryption,
+      });
+      const doc = await PDFDocument.load(await unlockPdfBuffer(locked, 'round-trip'));
+      expect(doc.getTitle()).toBe('Encrypted Fixture');
+      expect(firstBookmarkTitle(doc)).toBe('Chapter One');
+    }
+
+    const scrubbed = await protectPdfBuffer(source, {
+      userPassword: 'round-trip',
+      allowPrinting: true,
+      allowCopying: true,
+      scrubMetadata: true,
+    });
+    const scrubbedDoc = await PDFDocument.load(await unlockPdfBuffer(scrubbed, 'round-trip'));
+    expect(scrubbedDoc.getTitle() ?? '').toBe('');
+    expect(scrubbedDoc.catalog.get(PDFName.of('Metadata'))).toBeUndefined();
+  });
+
+  it('RC4: keeps print/copy restrictions meaningful and accessibility extraction on', async () => {
     const sample = await generateSamplePdfBytes();
     const locked = await protectPdfBuffer(sample, {
       userPassword: 'open-me',
@@ -245,6 +331,7 @@ describe('pdfSuiteEngine', () => {
       allowCopying: false,
       scrubMetadata: false,
       mode: 'lock-cover',
+      encryption: 'rc4-128',
     });
     const P = await readEncryptP(locked);
     expect(P & 4).toBe(0); // print
@@ -258,6 +345,7 @@ describe('pdfSuiteEngine', () => {
       allowCopying: false,
       scrubMetadata: false,
       mode: 'lock-cover',
+      encryption: 'rc4-128',
     });
     const ownerValue = async (bytes: Uint8Array) => {
       const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
@@ -273,13 +361,14 @@ describe('pdfSuiteEngine', () => {
       allowCopying: false,
       scrubMetadata: false,
       mode: 'lock-cover',
+      encryption: 'rc4-128',
     });
     for (const password of ['open-me', 'boss-pass']) {
       expect((await PDFDocument.load(await unlockPdfBuffer(withOwner, password))).getPageCount()).toBe(2);
     }
   });
 
-  it('encodes accented passwords as Latin-1 so PDF.js accepts them, and rejects unsupported characters', async () => {
+  it('RC4: encodes accented passwords as Latin-1 so PDF.js accepts them, and rejects unsupported characters', async () => {
     const sample = await generateSamplePdfBytes();
     const locked = await protectPdfBuffer(sample, {
       userPassword: 'café-über',
@@ -287,6 +376,7 @@ describe('pdfSuiteEngine', () => {
       allowCopying: true,
       scrubMetadata: false,
       mode: 'lock-cover',
+      encryption: 'rc4-128',
     });
     const pdfJsDoc = await pdfjsLib.getDocument({ data: locked.slice(), password: 'café-über' }).promise;
     expect(pdfJsDoc.numPages).toBe(2);
@@ -300,6 +390,7 @@ describe('pdfSuiteEngine', () => {
         allowPrinting: true,
         allowCopying: true,
         scrubMetadata: false,
+        encryption: 'rc4-128',
       }),
     ).rejects.toThrow(/characters/i);
   });

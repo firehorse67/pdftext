@@ -125,7 +125,7 @@ Read the complete step-by-step guide in the **[User Manual (`docs/USER_MANUAL.md
 
 ```bash
 npm run dev      # Start Vite development server with HMR (default port 5173)
-npm test         # Run Vitest unit test suite (31 tests across 3 engines)
+npm test         # Run Vitest unit test suite (36 tests across 3 engines)
 npm run build    # Type-check with TypeScript and build dist/
 ```
 
@@ -135,7 +135,7 @@ npm run build    # Type-check with TypeScript and build dist/
 
 - **Local Processing**: All PDF bytes remain inside browser memory (`ArrayBuffer`). Even the local Node/Vite server only delivers static assets.
 - **Redact PDF**: Keep **Flatten pages** enabled (on by default) for sensitive redactions — this rasterizes every page cleanly and scrubs document metadata so underlying redacted text streams cannot be copied.
-- **Protect & Unlock PDF**: Encrypts PDFs with the standard PDF password security handler (128-bit RC4, revision 3), so Adobe Acrobat, Okular, Chrome, Firefox, Edge and other viewers prompt for the password on open. This older format is widely compatible but can be brute-forced, so use long passwords. If no separate permissions password is set, a random one is used so print/copy restrictions stay in force. Passwords may use printable ASCII and accented Latin letters. **Unlock PDF** decrypts 40/128-bit RC4 PDFs from any tool (user or owner password, including files that use object streams) while keeping bookmarks, forms and metadata, plus legacy `PDFTextLockV1` files. AES-encrypted PDFs aren't supported yet.
+- **Protect & Unlock PDF**: Encrypts PDFs with the standard PDF password security handler, so Adobe Acrobat, Okular, Chrome, Firefox, Edge and other viewers prompt for the password on open. **AES-256** (revision 6, any Unicode password) is the default; **RC4 128-bit** is offered for very old readers, but it is weak, so use long passwords with it. The whole document is kept (bookmarks, forms, attachments, metadata unless scrubbing is on). If no separate permissions password is set, a random one is used so print/copy restrictions stay in force; accessibility text extraction is always allowed. **Unlock PDF** decrypts AES-256, AES-128 and RC4 (40/128-bit) PDFs from any app with the user or owner password, including files that use object streams, keeps the full document structure, and still opens legacy `PDFTextLockV1` files. Certificate-secured PDFs (`Adobe.PubSec`) are not supported.
 
 ---
 
