@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   detectRepeatedMidPageBanners,
@@ -511,5 +512,15 @@ describe('end-to-end sample PDF extraction', () => {
     expect(chunks[0].fileName).toBe('october-agenda-chunk-01-1-executive-summary.md');
     expect(chunks[1].title).toBe('2. Financial Overview');
     expect(chunks[2].content).toContain('Short closing appendix note.');
+  });
+
+  it('extracts CJK text set in a non-embedded font with a predefined CMap', async () => {
+    // Japanese text in HeiseiMin-W3 with the UniJIS-UCS2-H CMap: pdf.js can only decode it with
+    // the Adobe cMap files (served under /pdfjs/cmaps/ in the app).
+    const bytes = new Uint8Array(
+      readFileSync(new URL('./fixtures/cjk-predefined-cmap.pdf', import.meta.url)),
+    );
+    const layout = await extractDocumentLayout(bytes.slice().buffer as ArrayBuffer);
+    expect(layout.pages[0].items.map((item) => item.str).join('')).toBe('日本語テキスト');
   });
 });

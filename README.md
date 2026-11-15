@@ -139,7 +139,7 @@ GitHub Actions runs lint, formatting, type-check, tests, build and `npm audit` o
 - **One engine module per tool** in `src/lib/suite/` (re-exported from `src/lib/pdfSuiteEngine.ts`); PDF encryption lives in `src/lib/pdfEncryption.ts`.
 - **Engines run in a Web Worker.** `src/lib/engineClient.ts` exposes the pdf-lib engines and text extraction with their usual signatures but runs them in `src/workers/pdfEngine.worker.ts`, so large PDFs don't freeze the window. Rendering that needs a canvas (thumbnails, page images, flattening) stays on the main thread. Pages import processing functions from `engineClient`, and types and synchronous helpers from the engine modules.
 - **Open PDFs with `openPdfDocument()`** from `src/lib/pdfWorker.ts` and release them with `loadingTask.destroy()`.
-- **Production builds** add a Content Security Policy (inline scripts allowed by hash), copy the OCR engine and language data into `dist/ocr/`, and inject the asset list into the service worker for offline use; see `vite.config.ts`.
+- **Production builds** add a Content Security Policy (inline scripts allowed by hash), copy the OCR engine and language data into `dist/ocr/` and pdf.js decoders, character maps and fonts into `dist/pdfjs/`, and inject the asset list into the service worker for offline use; see `vite.config.ts`.
 
 ---
 
