@@ -1,3 +1,4 @@
+import { preparePdfForTools } from './pdfAccess';
 import { openPdfDocument } from './pdfWorker';
 
 export interface PdfPageThumbnail {
@@ -92,8 +93,13 @@ export async function renderPdfThumbnails(
 /**
  * Validates and reads the first .pdf file from a FileList into an ArrayBuffer.
  */
+/**
+ * Reads the first chosen file as a PDF. Encrypted PDFs are decrypted into an in-memory copy
+ * (asking for the password if needed) unless `keepEncryption` is set, as Unlock PDF does.
+ */
 export async function readSinglePdfFile(
   files: FileList | null,
+  options: { keepEncryption?: boolean } = {},
 ): Promise<{ fileName: string; buffer: ArrayBuffer } | null> {
   if (!files || files.length === 0) return null;
   const file = files[0];
@@ -101,7 +107,8 @@ export async function readSinglePdfFile(
     throw new Error('Please choose a valid .pdf file.');
   }
   const buffer = await file.arrayBuffer();
-  return { fileName: file.name, buffer };
+  if (options.keepEncryption) return { fileName: file.name, buffer };
+  return { fileName: file.name, buffer: (await preparePdfForTools(buffer, file.name)).buffer };
 }
 
 /**

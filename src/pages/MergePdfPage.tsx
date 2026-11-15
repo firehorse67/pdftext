@@ -12,6 +12,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { OrganizeToolShell, PdfDropzone } from '../components/OrganizeToolShell';
+import { preparePdfForTools } from '../lib/pdfAccess';
 import { getPdfPageCount, mergePdfBuffers } from '../lib/engineClient';
 import { formatBytes, triggerBlobDownload } from '../lib/pdfThumbnails';
 import { generateSamplePdfBytes } from '../lib/samplePdfGenerator';
@@ -56,7 +57,7 @@ export function MergePdfPage() {
     try {
       const parsed: MergeQueueItem[] = [];
       for (const file of files) {
-        const buffer = await file.arrayBuffer();
+        const { buffer } = await preparePdfForTools(await file.arrayBuffer(), file.name);
         const pageCount = await getPdfPageCount(buffer);
         parsed.push({
           id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,

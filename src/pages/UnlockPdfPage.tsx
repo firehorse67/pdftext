@@ -63,7 +63,7 @@ export function UnlockPdfPage() {
   const handleFiles = async (files: FileList | null) => {
     setError(null);
     try {
-      const loaded = await readSinglePdfFile(files);
+      const loaded = await readSinglePdfFile(files, { keepEncryption: true });
       if (loaded) await loadBuffer(loaded.fileName, loaded.buffer);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Invalid file.');

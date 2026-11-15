@@ -5,6 +5,7 @@ import {
   PageThumbnailGraphic,
   PdfDropzone,
 } from '../components/OrganizeToolShell';
+import { preparePdfForTools } from '../lib/pdfAccess';
 import { rotatePdfPages } from '../lib/engineClient';
 import {
   formatBytes,
@@ -66,8 +67,12 @@ export function RotatePdfPage() {
       setError('Please choose a valid .pdf file.');
       return;
     }
-    const buffer = await file.arrayBuffer();
-    await loadBuffer(file.name, buffer);
+    try {
+      const { buffer } = await preparePdfForTools(await file.arrayBuffer(), file.name);
+      await loadBuffer(file.name, buffer);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to open this PDF.');
+    }
   };
 
   const handleLoadSample = async () => {
