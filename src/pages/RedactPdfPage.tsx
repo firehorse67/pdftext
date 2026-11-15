@@ -50,6 +50,8 @@ export function RedactPdfPage() {
   const [dragSel, setDragSel] = useState<DragSelection | null>(null);
   const [scrubMetadata, setScrubMetadata] = useState(true);
   const [flattenPages, setFlattenPages] = useState(true);
+  const [flattenDpi, setFlattenDpi] = useState(150);
+  const [resultFlattened, setResultFlattened] = useState(true);
   const [isRedacting, setIsRedacting] = useState(false);
   const [result, setResult] = useState<RedactPdfResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -194,9 +196,10 @@ export function RedactPdfPage() {
 
       let finalBytes = redacted.bytes;
       if (flattenPages) {
-        finalBytes = await flattenPdfPagesInBrowser(redacted.bytes, 1.6, scrubMetadata);
+        finalBytes = await flattenPdfPagesInBrowser(redacted.bytes, flattenDpi / 72, scrubMetadata);
       }
 
+      setResultFlattened(flattenPages);
       setResult({
         ...redacted,
         bytes: finalBytes,
@@ -359,18 +362,64 @@ export function RedactPdfPage() {
                   <span>Scrub author & document metadata</span>
                 </label>
 
-                <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
-                  <input
-                    type="checkbox"
-                    checked={flattenPages}
-                    onChange={(e) => {
-                      setFlattenPages(e.target.checked);
-                      setResult(null);
-                    }}
-                    className="h-4 w-4 accent-brand"
-                  />
-                  <span>Flatten pages to images (prevents copying underlying text)</span>
-                </label>
+                <fieldset className="space-y-2">
+                  <legend className="text-xs font-bold tracking-wider text-slate-500 uppercase">Output</legend>
+                  {(
+                    [
+                      [
+                        true,
+                        'Secure: flatten pages to images (recommended)',
+                        'Destroys the text under the boxes. Pages become images, so text is no longer selectable or searchable.',
+                      ],
+                      [
+                        false,
+                        'Cover only (not secure)',
+                        'Draws black boxes over the text. The text underneath can still be copied, searched or extracted.',
+                      ],
+                    ] as const
+                  ).map(([value, label, hint]) => (
+                    <label
+                      key={label}
+                      className={`flex cursor-pointer gap-2 rounded-lg border p-2.5 text-xs ${
+                        flattenPages === value ? 'border-brand bg-brand-light' : 'border-slate-200 bg-white'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="redact-output"
+                        checked={flattenPages === value}
+                        onChange={() => {
+                          setFlattenPages(value);
+                          setResult(null);
+                        }}
+                        className="mt-0.5 h-4 w-4 accent-brand"
+                      />
+                      <span>
+                        <span className={`block font-semibold ${value ? 'text-slate-800' : 'text-red-700'}`}>{label}</span>
+                        <span className="block text-slate-500">{hint}</span>
+                      </span>
+                    </label>
+                  ))}
+                </fieldset>
+
+                {flattenPages && (
+                  <label className="flex items-center justify-between gap-3 text-xs font-medium text-slate-700">
+                    <span>Page image resolution</span>
+                    <select
+                      value={flattenDpi}
+                      onChange={(e) => {
+                        setFlattenDpi(Number(e.target.value));
+                        setResult(null);
+                      }}
+                      className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-900 focus:border-brand focus:outline-none"
+                    >
+                      <option value={100}>100 dpi (smallest file)</option>
+                      <option value={150}>150 dpi (default)</option>
+                      <option value={200}>200 dpi (sharper)</option>
+                      <option value={300}>300 dpi (print quality, large file)</option>
+                    </select>
+                  </label>
+                )}
 
                 <button
                   type="button"
@@ -513,6 +562,12 @@ export function RedactPdfPage() {
                     : '0 matched items'}{' '}
                   ({formatBytes(result.bytes.byteLength)}).
                 </p>
+                {!resultFlattened && (
+                  <p className="mt-1 text-xs font-semibold text-red-700">
+                    Cover only: the text under the black boxes is still in this file. Don&apos;t share it as
+                    a redacted document.
+                  </p>
+                )}
               </div>
               <button
                 type="button"

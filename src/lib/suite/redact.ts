@@ -1,7 +1,7 @@
 /** Redact PDF: black-box redaction by search term or drawn box, and page flattening. */
 import { PDFDocument, rgb } from '@cantoo/pdf-lib';
 import { extractDocumentLayout } from '../pdfToTextEngine';
-import { imagesToPdfBuffer, renderPdfPagesToImages } from './images';
+import { renderPdfPagesToImages } from './images';
 import { clearPdfMetadata, toArrayBuffer } from './shared';
 
 export interface RedactionBox {
@@ -101,12 +101,13 @@ export async function redactPdfBuffer(
 }
 
 /**
- * Renders an entire PDF (such as a redacted document) into flat rasterized canvas pages
- * and rebuilds a clean image-backed PDF so underlying redacted text streams cannot be copied.
+ * Renders every page to an image at `scale` (1 = 72 dpi) and rebuilds the PDF from those
+ * images, destroying all underlying text and vector content. Pages keep their original
+ * physical size, so a higher scale means sharper pages, not bigger ones. Main thread only.
  */
 export async function flattenPdfPagesInBrowser(
   buffer: ArrayBuffer | Uint8Array,
-  scale = 1.6,
+  scale = 150 / 72,
   scrubMetadata = true,
 ): Promise<Uint8Array> {
   const rendered = await renderPdfPagesToImages(buffer, {
@@ -114,20 +115,14 @@ export async function flattenPdfPagesInBrowser(
     scale,
     jpegQuality: 0.92,
   });
-  const pdfBytes = await imagesToPdfBuffer(
-    rendered.map((img) => ({
-      name: img.fileName,
-      bytes: img.bytes,
-      mimeType: 'image/png',
-    })),
-    {
-      pageSize: 'fit',
-      orientation: 'auto',
-      marginPt: 0,
-    },
-  );
-  if (!scrubMetadata) return pdfBytes;
-  const doc = await PDFDocument.load(pdfBytes);
-  clearPdfMetadata(doc);
+  const doc = await PDFDocument.create();
+  for (const image of rendered) {
+    const embedded = await doc.embedPng(image.bytes);
+    const width = image.width / scale;
+    const height = image.height / scale;
+    const page = doc.addPage([width, height]);
+    page.drawImage(embedded, { x: 0, y: 0, width, height });
+  }
+  if (scrubMetadata) clearPdfMetadata(doc);
   return doc.save({ useObjectStreams: true });
 }
