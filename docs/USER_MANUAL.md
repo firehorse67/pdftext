@@ -9,7 +9,7 @@
 1. [Privacy & Architecture](#1-privacy--architecture)
 2. [Installation & Desktop App Setup (Linux & Windows)](#2-installation--desktop-app-setup-linux--windows)
 3. [PDF to Plain Text & Wiki Markdown (Flagship Tool)](#3-pdf-to-plain-text--wiki-markdown-flagship-tool)
-4. [All 16 PDF Tools Reference](#4-all-16-pdf-tools-reference)
+4. [All 17 PDF Tools Reference](#4-all-17-pdf-tools-reference)
 5. [Tips & Troubleshooting](#5-tips--troubleshooting)
 
 ---
@@ -164,7 +164,7 @@ Designed specifically to convert lengthy reports, agendas, manuals, and policy P
 
 ---
 
-## 4. All 16 PDF Tools Reference
+## 4. All 17 PDF Tools Reference
 
 ### Convert Tools
 
@@ -179,6 +179,7 @@ Designed specifically to convert lengthy reports, agendas, manuals, and policy P
 
 | Tool | Route | What It Does |
 | :--- | :--- | :--- |
+| **Edit PDF** | `/edit-pdf` | Click-to-edit existing text lines ("whiteout & replace"), add custom text boxes, draw translucent highlights or solid whiteout patches, stamp checkmarks/badges/images, and fill or flatten embedded PDF forms. |
 | **Merge PDF** | `/merge-pdf` | Combine multiple PDFs in custom order with page counts and preview cards. |
 | **Split PDF** | `/split-pdf` | Extract specific page ranges (e.g., `1-3, 7`) into one PDF, or split every page into separate `.pdf` files inside a `.zip`. |
 | **Rotate PDF** | `/rotate-pdf` | Permanently rotate all pages or individually selected thumbnails by `90 deg`, `180 deg`, or `270 deg`. |

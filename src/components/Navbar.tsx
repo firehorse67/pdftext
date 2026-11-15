@@ -4,6 +4,7 @@ import { FileText } from 'lucide-react';
 const NAV_ITEMS = [
   { label: 'All Tools', to: '/' },
   { label: 'PDF to Text', to: '/pdf-to-text' },
+  { label: 'Edit PDF', to: '/edit-pdf' },
   { label: 'Merge', to: '/merge-pdf' },
   { label: 'Compress', to: '/compress-pdf' },
   { label: 'Sign', to: '/sign-pdf' },

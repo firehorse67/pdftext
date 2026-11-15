@@ -13,6 +13,7 @@ import {
   ScanText,
   Scissors,
   ShieldAlert,
+  SquarePen,
   Stamp,
   Unlock,
 } from 'lucide-react';
@@ -32,6 +33,7 @@ const ICON_MAP = {
   Stamp,
   Eraser,
   PenTool,
+  SquarePen,
   Lock,
   Unlock,
   ShieldAlert,

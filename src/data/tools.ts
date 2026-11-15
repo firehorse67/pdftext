@@ -20,6 +20,7 @@ export interface PdfToolMeta {
     | 'Stamp'
     | 'Eraser'
     | 'PenTool'
+    | 'SquarePen'
     | 'Lock'
     | 'Unlock'
     | 'ShieldAlert';
@@ -46,6 +47,16 @@ export const PDF_TOOLS: PdfToolMeta[] = [
     iconName: 'FileText',
     isReady: true,
     isFeatured: true,
+  },
+  {
+    id: 'edit-pdf',
+    name: 'Edit PDF',
+    slug: '/edit-pdf',
+    category: 'organize',
+    description:
+      'Edit existing text lines, add text boxes, highlight, whiteout, stamp checkmarks, or fill PDF forms.',
+    iconName: 'SquarePen',
+    isReady: true,
   },
   {
     id: 'merge-pdf',

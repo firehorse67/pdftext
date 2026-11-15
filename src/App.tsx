@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { Footer } from './components/Footer';
 import { Navbar } from './components/Navbar';
 import { CompressPdfPage } from './pages/CompressPdfPage';
+import { EditPdfPage } from './pages/EditPdfPage';
 import { HomePage } from './pages/HomePage';
 import { ImagesToPdfPage } from './pages/ImagesToPdfPage';
 import { MergePdfPage } from './pages/MergePdfPage';
@@ -29,6 +30,7 @@ export function App() {
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/pdf-to-text" element={<PdfToTextPage />} />
+            <Route path="/edit-pdf" element={<EditPdfPage />} />
             <Route path="/merge-pdf" element={<MergePdfPage />} />
             <Route path="/split-pdf" element={<SplitPdfPage />} />
             <Route path="/rotate-pdf" element={<RotatePdfPage />} />

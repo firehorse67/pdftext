@@ -17,17 +17,17 @@ Every tool runs locally in browser memory using **PDF.js**, **pdf-lib**, and **T
   - **Side-by-Side PDF Page Inspector** displays the rendered PDF page alongside the extracted text with Prev/Next navigation, one-click per-page text filtering, and cursor-to-page sync.
   - **Smart Section / AI Token Chunker** splits large 400+ page reports by headings or token limits (`4k`–`32k`) and exports numbered `.zip` bundles.
   - **Multi-File Batch Queue** exports individual `.txt`/`.md` files inside a `Batch .zip` or a single `Combined Corpus`.
-- **16 In-Browser PDF Tools**: Complete Convert, Organize, Optimize, and Security workflows.
+- **17 In-Browser PDF Tools**: Complete Convert, Organize, Optimize, and Security workflows.
 - **Offline PWA Support**: Registers a local Service Worker and app manifest for offline launch and standalone desktop windows.
 
 ---
 
-## All 16 Included Tools
+## All 17 Included Tools
 
 | Category | Tools |
 | :--- | :--- |
 | **Convert** | **PDF to Plain Text / Wiki Markdown**, **PDF to Images** (PNG/JPG), **Images to PDF** (JPG/PNG/WebP), **OCR PDF** (`English`, `French`, `German`, `Spanish` via WebAssembly Tesseract) |
-| **Organize** | **Merge PDF**, **Split PDF** (ranges or `.zip` per page), **Rotate PDF**, **Rearrange Pages**, **Page Numbers** |
+| **Organize** | **Edit PDF** (edit existing text lines, add text boxes, highlights, whiteout, stamps, AcroForm filling), **Merge PDF**, **Split PDF** (ranges or `.zip` per page), **Rotate PDF**, **Rearrange Pages**, **Page Numbers** |
 | **Optimize** | **Compress PDF** (Lossless structure optimization, Balanced / Maximum raster compression, metadata stripping) |
 | **Security & Signing** | **Sign PDF** (draw/type + click-to-place page preview), **Redact PDF** (interactive box drawing + keyword search + page flattening & metadata scrub), **Watermark PDF**, **Remove Watermark PDF**, **Protect PDF**, **Unlock PDF** |
 
@@ -124,7 +124,7 @@ Read the complete step-by-step guide in the **[User Manual (`docs/USER_MANUAL.md
 
 ```bash
 npm run dev      # Start Vite development server with HMR (default port 5173)
-npm test         # Run Vitest unit test suite (24 tests across 3 engines)
+npm test         # Run Vitest unit test suite (26 tests across 3 engines)
 npm run build    # Type-check with TypeScript and build dist/
 ```
 

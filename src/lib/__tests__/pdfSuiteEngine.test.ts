@@ -4,7 +4,9 @@ import {
   addPageNumbersToPdf,
   applyWatermarkToPdf,
   compressPdfBuffer,
+  editPdfBuffer,
   imagesToPdfBuffer,
+  inspectPdfFormFields,
   inspectPdfSecurity,
   protectPdfBuffer,
   redactPdfBuffer,
@@ -235,5 +237,106 @@ describe('pdfSuiteEngine', () => {
     expect(itemBR).toBeDefined();
     expect(itemTL!.x).toBeLessThan(itemBR!.x - 100);
     expect(itemTL!.yFromTop).toBeLessThan(itemBR!.yFromTop - 100);
+  });
+
+  it('edits a PDF with text replacement, added text, highlight, whiteout, and vector stamps', async () => {
+    const sample = await generateSamplePdfBytes();
+    const edited = await editPdfBuffer(sample, {
+      operations: [
+        {
+          id: 'op-replace',
+          pageNumber: 1,
+          kind: 'replace-text',
+          xPt: 60,
+          yFromTopPt: 100,
+          widthPt: 220,
+          heightPt: 16,
+          text: 'Updated Heading Summary',
+          fontSizePt: 14,
+          isBold: true,
+        },
+        {
+          id: 'op-add',
+          pageNumber: 1,
+          kind: 'add-text',
+          xPt: 72,
+          yFromTopPt: 260,
+          widthPt: 200,
+          heightPt: 20,
+          text: 'Inserted Custom Note 2026',
+          fontSizePt: 12,
+          fontFamily: 'helvetica',
+        },
+        {
+          id: 'op-hl',
+          pageNumber: 1,
+          kind: 'highlight',
+          xPt: 70,
+          yFromTopPt: 260,
+          widthPt: 180,
+          heightPt: 18,
+          colorHex: '#fde047',
+        },
+        {
+          id: 'op-wo',
+          pageNumber: 1,
+          kind: 'whiteout',
+          xPt: 40,
+          yFromTopPt: 400,
+          widthPt: 120,
+          heightPt: 20,
+        },
+        {
+          id: 'op-stamp',
+          pageNumber: 1,
+          kind: 'stamp',
+          xPt: 400,
+          yFromTopPt: 120,
+          widthPt: 112,
+          heightPt: 28,
+          stampPreset: 'approved',
+        },
+      ],
+    });
+
+    const layout = await extractDocumentLayout(toArrayBuffer(edited));
+    const page1Strings = layout.pages[0].items.map((it) => it.str).join(' ');
+    expect(page1Strings).toContain('Updated Heading Summary');
+    expect(page1Strings).toContain('Inserted Custom Note 2026');
+    expect(page1Strings).toContain('APPROVED');
+  });
+
+  it('inspects and fills interactive AcroForm fields and optionally flattens them', async () => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([600, 800]);
+    const form = doc.getForm();
+    const nameField = form.createTextField('client_name');
+    nameField.setText('Initial Value');
+    nameField.addToPage(page, { x: 50, y: 700, width: 200, height: 24 });
+
+    const agreedBox = form.createCheckBox('agreed');
+    agreedBox.addToPage(page, { x: 50, y: 650, width: 18, height: 18 });
+
+    const rawPdf = await doc.save();
+
+    const fields = await inspectPdfFormFields(rawPdf);
+    expect(fields.map((f) => f.name)).toEqual(['client_name', 'agreed']);
+    expect(fields[0].value).toBe('Initial Value');
+    expect(fields[1].value).toBe(false);
+
+    const editedFlattened = await editPdfBuffer(rawPdf, {
+      operations: [],
+      formFieldValues: {
+        client_name: 'Jane Citizen',
+        agreed: true,
+      },
+      flattenFormFields: true,
+    });
+
+    const afterFields = await inspectPdfFormFields(editedFlattened);
+    expect(afterFields).toHaveLength(0);
+    const layout = await extractDocumentLayout(toArrayBuffer(editedFlattened));
+    const page1Text = layout.pages[0].items.map((it) => it.str).join(' ');
+    expect(page1Text).toContain('Jane Citizen');
   });
 });

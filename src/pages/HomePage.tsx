@@ -62,7 +62,7 @@ export function HomePage() {
               href="#tool-directory"
               className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 shadow-xs transition hover:border-slate-300 hover:bg-slate-50"
             >
-              <span>Browse All 16 Tools</span>
+              <span>Browse All {PDF_TOOLS.length} Tools</span>
             </a>
           </div>
 
