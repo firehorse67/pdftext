@@ -93,7 +93,13 @@ export function OcrPdfPage() {
     try {
       const { createWorker } = await import('tesseract.js');
       setStatusLabel(`Initializing Tesseract (${language}) OCR worker...`);
-      const worker = await createWorker(language);
+      // Engine and language data are served by the app itself (see ocrAssetsPlugin in vite.config.ts).
+      const worker = await createWorker(language, 1, {
+        workerPath: '/ocr/worker.min.js',
+        corePath: '/ocr/core',
+        langPath: '/ocr/lang',
+        workerBlobURL: false,
+      });
 
       try {
         const loadingTask = openPdfDocument(new Uint8Array(loadedDoc.buffer.slice(0)));
@@ -132,9 +138,9 @@ export function OcrPdfPage() {
         await worker.terminate();
       }
     } catch (ocrErr) {
-      // Offline / CDN-restricted environments may block Tesseract traineddata fetch; fall back to layout extraction.
+      // If the OCR engine can't start (e.g. very old browser), fall back to the embedded text layer.
       try {
-        setStatusLabel('OCR model fetch blocked offline — extracting embedded text layer...');
+        setStatusLabel('OCR engine unavailable — extracting embedded text layer...');
         const layout = await extractDocumentLayout(loadedDoc.buffer);
         const extracted = formatExtractedLayout(layout, {
           pageRange: targetPages.join(','),
@@ -143,7 +149,7 @@ export function OcrPdfPage() {
         if (extracted.text.trim()) {
           setOcrText(extracted.text);
           setOcrModeNote(
-            'Extracted embedded PDF text (Tesseract language data could not be downloaded in this environment).',
+            'OCR could not run here, so this is the PDF\'s embedded text layer instead of recognised text.',
           );
         } else {
           throw ocrErr;

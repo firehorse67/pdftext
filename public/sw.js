@@ -50,10 +50,10 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/__open__/')) return;
 
   const isSameOrigin = url.origin === self.location.origin;
-  const isTesseractAsset =
-    url.hostname.includes('jsdelivr.net') || url.pathname.endsWith('.traineddata.gz');
+  // OCR engine and language files (large, rarely change): cached on first use, not at install.
+  const isOcrAsset = isSameOrigin && url.pathname.startsWith('/ocr/');
 
-  if (!isSameOrigin && !isTesseractAsset) return;
+  if (!isSameOrigin) return;
 
   // Navigation requests fall back to cached /index.html so client-side routes work offline.
   if (event.request.mode === 'navigate') {
@@ -88,8 +88,8 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Network-first for other same-origin app files so local updates take effect immediately,
-  // falling back to cache offline; cache-first for large Tesseract language downloads.
-  if (isTesseractAsset) {
+  // falling back to cache offline; cache-first for the large OCR files.
+  if (isOcrAsset) {
     event.respondWith(
       caches.match(event.request, MATCH_OPTIONS).then((cached) => {
         if (cached) return cached;

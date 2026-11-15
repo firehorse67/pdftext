@@ -21,7 +21,7 @@ function precacheManifestPlugin(): Plugin {
     },
     generateBundle(_options, bundle) {
       assets = Object.keys(bundle)
-        .filter((file) => !file.endsWith('.html') && !file.endsWith('.map'))
+        .filter((file) => !file.endsWith('.html') && !file.endsWith('.map') && !file.startsWith('ocr/'))
         .map((file) => `/${file}`)
         .sort();
     },
@@ -39,15 +39,14 @@ function precacheManifestPlugin(): Plugin {
 }
 
 // Content Security Policy for production builds (the dev server needs inline scripts for HMR).
-// cdn.jsdelivr.net serves Tesseract's OCR worker, WebAssembly core and language data; OCR runs
-// in a blob: worker that inherits this policy. Inline scripts in index.html (the PDF Viewer
-// manifest switch) are allowed by hash, so editing one updates the policy automatically.
+// Everything, including OCR, loads from the app's own origin. Inline scripts in index.html (the
+// PDF Viewer manifest switch) are allowed by hash, so editing one updates the policy automatically.
 function buildContentSecurityPolicy(inlineScriptHashes: string[]): string {
   return [
     "default-src 'self'",
-    `script-src 'self' ${inlineScriptHashes.join(' ')} 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net`,
+    `script-src 'self' ${inlineScriptHashes.join(' ')} 'wasm-unsafe-eval'`,
     "worker-src 'self' blob:",
-    "connect-src 'self' blob: data: https://cdn.jsdelivr.net",
+    "connect-src 'self' blob: data:",
     "img-src 'self' data: blob:",
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self' data:",
@@ -77,8 +76,61 @@ function contentSecurityPolicyPlugin(): Plugin {
   };
 }
 
+// OCR runs entirely from the app's own origin: Tesseract's worker, WebAssembly cores and the
+// language data are copied from node_modules into /ocr/ (served by a middleware in dev). They
+// are not precached at install (~12 MB of cores); the service worker caches them on first use.
+const OCR_LANGUAGES = ['eng', 'fra', 'deu', 'spa'];
+const OCR_CORES = [
+  'tesseract-core-relaxedsimd-lstm.wasm.js',
+  'tesseract-core-simd-lstm.wasm.js',
+  'tesseract-core-lstm.wasm.js',
+];
+
+function ocrAssetFiles(root: string): Array<{ url: string; file: string }> {
+  const modules = resolve(root, 'node_modules');
+  return [
+    { url: '/ocr/worker.min.js', file: join(modules, 'tesseract.js/dist/worker.min.js') },
+    ...OCR_CORES.map((name) => ({ url: `/ocr/core/${name}`, file: join(modules, 'tesseract.js-core', name) })),
+    ...OCR_LANGUAGES.map((lang) => ({
+      url: `/ocr/lang/${lang}.traineddata.gz`,
+      file: join(modules, `@tesseract.js-data/${lang}/4.0.0_best_int/${lang}.traineddata.gz`),
+    })),
+  ];
+}
+
+function ocrAssetsPlugin(): Plugin {
+  let root = process.cwd();
+  return {
+    name: 'pdftext-ocr-assets',
+    configResolved(config) {
+      root = config.root;
+    },
+    configureServer(server) {
+      const files = new Map(ocrAssetFiles(root).map((asset) => [asset.url, asset.file]));
+      server.middlewares.use((req, res, next) => {
+        const file = files.get((req.url ?? '').split('?')[0]);
+        if (!file) return next();
+        res.setHeader('Content-Type', file.endsWith('.js') ? 'text/javascript' : 'application/octet-stream');
+        res.end(readFileSync(file));
+      });
+    },
+    generateBundle() {
+      for (const asset of ocrAssetFiles(root)) {
+        if (!existsSync(asset.file)) this.error(`Missing OCR asset ${asset.file}; run npm install.`);
+        this.emitFile({ type: 'asset', fileName: asset.url.slice(1), source: readFileSync(asset.file) });
+      }
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), contentSecurityPolicyPlugin(), precacheManifestPlugin()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    ocrAssetsPlugin(),
+    contentSecurityPolicyPlugin(),
+    precacheManifestPlugin(),
+  ],
   optimizeDeps: {
     exclude: ['pdfjs-dist'],
   },
