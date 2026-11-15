@@ -169,13 +169,17 @@ export function PdfNotesPage() {
     }
   }, []);
 
-  // Auto-open staged local PDF passed via `?open=/__open__/active.pdf&name=...` or PWA launchQueue
+  // Auto-open a PDF staged by the desktop launcher (`?open=/__open__/<token>.pdf&name=...`) or passed via the PWA launchQueue
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const openUrl = params.get('open');
     const openName = params.get('name');
 
-    if (openUrl) {
+    // Only accept files the desktop launcher staged on this origin, never an arbitrary URL.
+    if (openUrl && !/^\/__open__\/[A-Za-z0-9_-]+\.pdf$/.test(openUrl)) {
+      setError('Ignored an invalid file link. Open the PDF from your file manager or with Select PDF File.');
+      window.history.replaceState({}, '', '/pdf-notes');
+    } else if (openUrl) {
       let cancelled = false;
       setIsLoadingDoc(true);
       void fetch(openUrl, { cache: 'no-store' })

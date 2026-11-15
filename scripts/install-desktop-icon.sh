@@ -104,20 +104,38 @@ if [ -n "\$INPUT_ARG" ]; then
 
   if [ -f "\$RESOLVED_PATH" ]; then
     HAS_FILE=1
-    mkdir -p "\$APP_DIR/dist/__open__"
-    cp -f "\$RESOLVED_PATH" "\$APP_DIR/dist/__open__/active.pdf"
-    BASE_NAME="\$(basename "\$RESOLVED_PATH")"
-    if command -v python3 >/dev/null 2>&1; then
-      ENC_NAME="\$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "\$BASE_NAME")"
-    else
-      ENC_NAME="\$BASE_NAME"
-    fi
-    STAMP="\$(date +%s)"
-    TARGET_URL="\${VIEWER_URL}?open=/__open__/active.pdf&name=\${ENC_NAME}&t=\${STAMP}"
   fi
 fi
 
 CHROME_BIN="\$(command -v google-chrome || command -v google-chrome-stable || true)"
+
+# Installed PDF Viewer app: hand the file straight to Chrome, which delivers it to the app
+# through its file handler (launchQueue). No copy of the PDF is made.
+if [ "\$HAS_FILE" -eq 1 ] && [ -n "\$CHROME_BIN" ] && [ -n "\$VIEWER_PWA_ID" ]; then
+  exec "\$CHROME_BIN" --profile-directory=Default --app-id="\$VIEWER_PWA_ID" "\$RESOLVED_PATH"
+fi
+
+# Otherwise stage a uniquely named copy for the local server to hand to the page once, and
+# delete it shortly afterwards (plus any leftovers from earlier launches).
+if [ "\$HAS_FILE" -eq 1 ]; then
+  OPEN_DIR="\$APP_DIR/dist/__open__"
+  STAGED_TTL_SECONDS=60
+  mkdir -p "\$OPEN_DIR"
+  find "\$OPEN_DIR" -type f -name '*.pdf' -mmin +2 -delete 2>/dev/null || true
+  TOKEN="\$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \\n')"
+  STAGED="\$OPEN_DIR/\$TOKEN.pdf"
+  cp -f "\$RESOLVED_PATH" "\$STAGED"
+  chmod 600 "\$STAGED"
+  nohup sh -c 'sleep "\$1"; rm -f "\$2"' _ "\$STAGED_TTL_SECONDS" "\$STAGED" >/dev/null 2>&1 &
+  BASE_NAME="\$(basename "\$RESOLVED_PATH")"
+  if command -v python3 >/dev/null 2>&1; then
+    ENC_NAME="\$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "\$BASE_NAME")"
+  else
+    ENC_NAME="\$BASE_NAME"
+  fi
+  TARGET_URL="\${VIEWER_URL}?open=/__open__/\${TOKEN}.pdf&name=\${ENC_NAME}"
+fi
+
 if [ "\$HAS_FILE" -eq 0 ] && [ -n "\$CHROME_BIN" ] && [ -n "\$VIEWER_PWA_ID" ]; then
   exec "\$CHROME_BIN" --profile-directory=Default --app-id="\$VIEWER_PWA_ID"
 elif [ -n "\$CHROME_BIN" ]; then

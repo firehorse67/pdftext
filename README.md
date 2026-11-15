@@ -72,7 +72,7 @@ Read the complete step-by-step guide in the **[User Manual (`docs/USER_MANUAL.md
    ```
 
    This installs:
-   - `~/.local/bin/pdftext-launch` and `~/.local/bin/pdf-viewer-launch` (automatically start the background `vite preview` server on `127.0.0.1:4173` if needed and open **PDF Tools** or **PDF Viewer & Notes** in a standalone Chrome/Chromium window, passing opened `.pdf` files directly to `/pdf-notes`),
+   - `~/.local/bin/pdftext-launch` and `~/.local/bin/pdf-viewer-launch` (automatically start the background `vite preview` server on `127.0.0.1:4173` if needed and open **PDF Tools** or **PDF Viewer & Notes** in a standalone Chrome/Chromium window. If PDF Viewer is installed as a Chrome app, opened `.pdf` files are handed to it directly; otherwise a uniquely named temporary copy is served once and deleted after a minute),
    - `#00bd00` SVG/PNG icons in `~/.local/share/icons/hicolor/`,
    - Desktop and Application Menu shortcuts (`~/Desktop/pdftext.desktop`, `~/.local/share/applications/pdftext.desktop`, `~/Desktop/pdf-viewer.desktop`, and `~/.local/share/applications/pdf-viewer.desktop`), and
    - Registers **PDF Viewer** (`pdf-viewer.desktop`) as the default `application/pdf` handler via `xdg-mime`.
