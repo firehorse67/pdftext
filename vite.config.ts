@@ -38,8 +38,47 @@ function precacheManifestPlugin(): Plugin {
   };
 }
 
+// Content Security Policy for production builds (the dev server needs inline scripts for HMR).
+// cdn.jsdelivr.net serves Tesseract's OCR worker, WebAssembly core and language data; OCR runs
+// in a blob: worker that inherits this policy. Inline scripts in index.html (the PDF Viewer
+// manifest switch) are allowed by hash, so editing one updates the policy automatically.
+function buildContentSecurityPolicy(inlineScriptHashes: string[]): string {
+  return [
+    "default-src 'self'",
+    `script-src 'self' ${inlineScriptHashes.join(' ')} 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net`,
+    "worker-src 'self' blob:",
+    "connect-src 'self' blob: data: https://cdn.jsdelivr.net",
+    "img-src 'self' data: blob:",
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self' data:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join('; ');
+}
+
+function contentSecurityPolicyPlugin(): Plugin {
+  return {
+    name: 'pdftext-content-security-policy',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html) {
+        const hashes = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)]
+          .map((match) => match[1])
+          .filter((body) => body.trim().length > 0)
+          .map((body) => `'sha256-${createHash('sha256').update(body).digest('base64')}'`);
+        return html.replace(
+          '<head>',
+          `<head>\n    <meta http-equiv="Content-Security-Policy" content="${buildContentSecurityPolicy(hashes)}" />`,
+        );
+      },
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), precacheManifestPlugin()],
+  plugins: [react(), tailwindcss(), contentSecurityPolicyPlugin(), precacheManifestPlugin()],
   optimizeDeps: {
     exclude: ['pdfjs-dist'],
   },

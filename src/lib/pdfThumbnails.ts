@@ -1,4 +1,4 @@
-import { pdfjsLib } from './pdfWorker';
+import { openPdfDocument } from './pdfWorker';
 
 export interface PdfPageThumbnail {
   pageNumber: number;
@@ -45,10 +45,7 @@ export async function renderPdfThumbnails(
   onProgress?: (rendered: number, total: number) => void,
 ): Promise<PdfPageThumbnail[]> {
   const dataCopy = new Uint8Array(buffer.slice(0));
-  const loadingTask = pdfjsLib.getDocument({
-    data: dataCopy,
-    verbosity: 0,
-  });
+  const loadingTask = openPdfDocument(dataCopy);
   const pdf = await loadingTask.promise;
   const totalPages = pdf.numPages;
   const thumbnails: PdfPageThumbnail[] = [];
@@ -86,7 +83,7 @@ export async function renderPdfThumbnails(
       });
     }
   } finally {
-    await pdf.destroy();
+    await loadingTask.destroy();
   }
 
   return thumbnails;
@@ -131,10 +128,7 @@ export async function renderPdfPagePreview(
   targetWidth = 760,
 ): Promise<RenderedPagePreview> {
   const dataCopy = new Uint8Array(buffer.slice(0));
-  const loadingTask = pdfjsLib.getDocument({
-    data: dataCopy,
-    verbosity: 0,
-  });
+  const loadingTask = openPdfDocument(dataCopy);
   const pdf = await loadingTask.promise;
 
   try {
@@ -165,6 +159,6 @@ export async function renderPdfPagePreview(
       heightPt: baseViewport.height,
     };
   } finally {
-    await pdf.destroy();
+    await loadingTask.destroy();
   }
 }

@@ -134,6 +134,7 @@ npm run build    # Type-check with TypeScript and build dist/
 ## Privacy & Technical Security Notes
 
 - **Local Processing**: All PDF bytes remain inside browser memory (`ArrayBuffer`). Even the local Node/Vite server only delivers static assets.
+- **Content Security Policy**: Production builds only allow scripts from the app itself (plus `cdn.jsdelivr.net`, from which OCR downloads Tesseract's engine and language data on first use).
 - **Redact PDF**: Keep **Flatten pages** enabled (on by default) for sensitive redactions — this rasterizes every page cleanly and scrubs document metadata so underlying redacted text streams cannot be copied.
 - **Protect & Unlock PDF**: Encrypts PDFs with the standard PDF password security handler, so Adobe Acrobat, Okular, Chrome, Firefox, Edge and other viewers prompt for the password on open. **AES-256** (revision 6, any Unicode password) is the default; **RC4 128-bit** is offered for very old readers, but it is weak, so use long passwords with it. The whole document is kept (bookmarks, forms, attachments, metadata unless scrubbing is on). If no separate permissions password is set, a random one is used so print/copy restrictions stay in force; accessibility text extraction is always allowed. **Unlock PDF** decrypts AES-256, AES-128 and RC4 (40/128-bit) PDFs from any app with the user or owner password, including files that use object streams, keeps the full document structure, and still opens legacy `PDFTextLockV1` files. Certificate-secured PDFs (`Adobe.PubSec`) are not supported.
 

@@ -34,7 +34,7 @@ import {
 import { extractDocumentLayout } from './pdfToTextEngine';
 
 export { findUnsupportedPdfPasswordChars, type PdfEncryptionAlgorithm };
-import { pdfjsLib } from './pdfWorker';
+import { openPdfDocument } from './pdfWorker';
 
 export type PageNumberPosition =
   | 'bottom-center'
@@ -356,10 +356,7 @@ export async function renderPdfPagesToImages(
   }
 
   const baseName = sanitizeBaseName(options.baseFileName);
-  const loadingTask = pdfjsLib.getDocument({
-    data: new Uint8Array(toArrayBuffer(buffer)),
-    verbosity: 0,
-  });
+  const loadingTask = openPdfDocument(new Uint8Array(toArrayBuffer(buffer)));
   const pdf = await loadingTask.promise;
   const results: RenderedPdfImage[] = [];
   const mimeType = options.format === 'png' ? 'image/png' : 'image/jpeg';
@@ -400,7 +397,7 @@ export async function renderPdfPagesToImages(
       });
     }
   } finally {
-    await pdf.destroy();
+    await loadingTask.destroy();
   }
 
   return results;
