@@ -191,15 +191,18 @@ export function RearrangePdfPage() {
       steps={[
         {
           title: 'Open Your PDF',
-          description: 'Load any multi-page PDF locally in browser memory or try the sample report.',
+          description:
+            'Load any multi-page PDF locally in browser memory or try the sample report.',
         },
         {
           title: 'Reorder, Duplicate, or Trim',
-          description: 'Drag thumbnail cards into position, rotate or duplicate pages, or remove unwanted ones.',
+          description:
+            'Drag thumbnail cards into position, rotate or duplicate pages, or remove unwanted ones.',
         },
         {
           title: 'Save New PDF',
-          description: 'Export a crisp reordered PDF without quality loss or external server uploads.',
+          description:
+            'Export a crisp reordered PDF without quality loss or external server uploads.',
         },
       ]}
     >

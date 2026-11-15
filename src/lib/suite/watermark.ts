@@ -12,11 +12,7 @@ import {
 } from '@cantoo/pdf-lib';
 import { parseHexColor } from './shared';
 
-export type WatermarkPosition =
-  | 'center-diagonal'
-  | 'tiled'
-  | 'top-center'
-  | 'bottom-center';
+export type WatermarkPosition = 'center-diagonal' | 'tiled' | 'top-center' | 'bottom-center';
 
 export interface WatermarkOptions {
   text: string;
@@ -53,9 +49,7 @@ export async function applyWatermarkToPdf(
 
   const doc = await PDFDocument.load(buffer, { ignoreEncryption: true });
   const font = await doc.embedFont(StandardFonts.HelveticaBold);
-  const logoImage = options.logoPngBytes
-    ? await doc.embedPng(options.logoPngBytes)
-    : null;
+  const logoImage = options.logoPngBytes ? await doc.embedPng(options.logoPngBytes) : null;
   const { r, g, b } = parseHexColor(options.colorHex);
   const color = rgb(r, g, b);
   const opacity = Math.min(1, Math.max(0.05, options.opacity));
@@ -155,7 +149,10 @@ function escapeRegExp(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function stripWatermarkStringFromStreamText(streamText: string, target: string): {
+function stripWatermarkStringFromStreamText(
+  streamText: string,
+  target: string,
+): {
   updated: string;
   changed: boolean;
 } {

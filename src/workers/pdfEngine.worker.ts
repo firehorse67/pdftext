@@ -41,7 +41,8 @@ self.onmessage = async (event: MessageEvent<EngineRequest>) => {
   // Progress callbacks arrive as markers; turn them back into functions that message home.
   const revivedArgs = mapArgFunctions(args, isCallbackMarker, (marker) => {
     const callback = (marker as { __engineCallback: number }).__engineCallback;
-    return (...callbackArgs: unknown[]) => post({ id, type: 'callback', callback, args: callbackArgs });
+    return (...callbackArgs: unknown[]) =>
+      post({ id, type: 'callback', callback, args: callbackArgs });
   });
 
   try {

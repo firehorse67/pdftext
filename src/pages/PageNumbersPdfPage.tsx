@@ -113,9 +113,7 @@ export function PageNumbersPdfPage() {
     }
   };
 
-  const totalDisplayed = loadedDoc
-    ? Math.max(1, startNumber + loadedDoc.thumbnails.length - 1)
-    : 1;
+  const totalDisplayed = loadedDoc ? Math.max(1, startNumber + loadedDoc.thumbnails.length - 1) : 1;
 
   const badgePositionClass = (() => {
     const vert = position.startsWith('top-') ? 'top-3' : 'bottom-3';
@@ -138,11 +136,13 @@ export function PageNumbersPdfPage() {
       steps={[
         {
           title: 'Upload PDF',
-          description: 'Drop a multi-page PDF into the browser workspace — nothing leaves your device.',
+          description:
+            'Drop a multi-page PDF into the browser workspace — nothing leaves your device.',
         },
         {
           title: 'Customize Numbering',
-          description: 'Pick header/footer placement, format style, starting number, and font size.',
+          description:
+            'Pick header/footer placement, format style, starting number, and font size.',
         },
         {
           title: 'Download Result',
@@ -252,9 +252,7 @@ export function PageNumbersPdfPage() {
 
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-600">
-                    Start #
-                  </label>
+                  <label className="block text-[11px] font-semibold text-slate-600">Start #</label>
                   <input
                     type="number"
                     min={1}
@@ -371,7 +369,10 @@ export function PageNumbersPdfPage() {
                       className="relative rounded-xl border border-slate-200 bg-white p-2 shadow-2xs"
                     >
                       <div className="relative">
-                        <PageThumbnailGraphic dataUrl={thumb.dataUrl} pageNumber={thumb.pageNumber} />
+                        <PageThumbnailGraphic
+                          dataUrl={thumb.dataUrl}
+                          pageNumber={thumb.pageNumber}
+                        />
                         <span
                           className={`pointer-events-none absolute ${badgePositionClass} rounded-sm px-1.5 py-0.5 text-[10px] font-bold shadow-2xs ${
                             skipped

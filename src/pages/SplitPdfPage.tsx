@@ -1,13 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import {
-  Archive,
-  Check,
-  CheckCircle2,
-  Download,
-  Loader2,
-  RotateCcw,
-  Scissors,
-} from 'lucide-react';
+import { Archive, Check, CheckCircle2, Download, Loader2, RotateCcw, Scissors } from 'lucide-react';
 import {
   OrganizeToolShell,
   PageThumbnailGraphic,
@@ -150,7 +142,8 @@ export function SplitPdfPage() {
       steps={[
         {
           title: 'Upload Your PDF',
-          description: 'Open any multi-page PDF locally in browser memory or load the sample report.',
+          description:
+            'Open any multi-page PDF locally in browser memory or load the sample report.',
         },
         {
           title: 'Pick Pages or Ranges',
@@ -158,7 +151,8 @@ export function SplitPdfPage() {
         },
         {
           title: 'Download PDFs or ZIP',
-          description: 'Download a single extracted PDF, individual files, or a bundled .zip archive.',
+          description:
+            'Download a single extracted PDF, individual files, or a bundled .zip archive.',
         },
       ]}
     >
@@ -387,10 +381,7 @@ export function SplitPdfPage() {
                         : 'border-slate-200 bg-white opacity-70 hover:opacity-100'
                     } ${mode === 'every-page' ? 'cursor-default' : 'cursor-pointer'}`}
                   >
-                    <PageThumbnailGraphic
-                      dataUrl={thumb.dataUrl}
-                      pageNumber={thumb.pageNumber}
-                    />
+                    <PageThumbnailGraphic dataUrl={thumb.dataUrl} pageNumber={thumb.pageNumber} />
                     <div className="mt-2 flex items-center justify-between px-0.5">
                       <span className="text-xs font-bold text-slate-800">
                         Page {thumb.pageNumber}

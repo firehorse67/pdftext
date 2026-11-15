@@ -1,7 +1,21 @@
 import { useCallback, useState } from 'react';
-import { CheckCircle2, Download, KeyRound, Loader2, Lock, RotateCcw, ShieldCheck, Unlock } from 'lucide-react';
+import {
+  CheckCircle2,
+  Download,
+  KeyRound,
+  Loader2,
+  Lock,
+  RotateCcw,
+  ShieldCheck,
+  Unlock,
+} from 'lucide-react';
 import { OrganizeToolShell, PdfDropzone } from '../components/OrganizeToolShell';
-import { getPdfPageCount, inspectPdfSecurity, protectPdfBuffer, unlockPdfBuffer } from '../lib/engineClient';
+import {
+  getPdfPageCount,
+  inspectPdfSecurity,
+  protectPdfBuffer,
+  unlockPdfBuffer,
+} from '../lib/engineClient';
 import { type PdfSecurityInfo } from '../lib/pdfSuiteEngine';
 import {
   deriveOutputFileName,
@@ -122,15 +136,18 @@ export function UnlockPdfPage() {
       steps={[
         {
           title: 'Upload Locked PDF',
-          description: 'Inspects standard PDF encryption, owner permission restrictions, or legacy envelopes locally.',
+          description:
+            'Inspects standard PDF encryption, owner permission restrictions, or legacy envelopes locally.',
         },
         {
           title: 'Enter Password',
-          description: 'Provide the user/owner password if encrypted, or strip unrestricted owner locks.',
+          description:
+            'Provide the user/owner password if encrypted, or strip unrestricted owner locks.',
         },
         {
           title: 'Download Clean Copy',
-          description: 'Decrypts and restores your full original multi-page PDF without encryption.',
+          description:
+            'Decrypts and restores your full original multi-page PDF without encryption.',
         },
       ]}
     >
@@ -258,9 +275,9 @@ export function UnlockPdfPage() {
                   <span>Upgrade this file to standard encryption</span>
                 </div>
                 <p className="mt-1 text-xs text-amber-900">
-                  It uses PDFtext&apos;s old lock format, which only this app can open. Save a copy protected
-                  with standard AES-256 and the same password, so Acrobat, Chrome, Okular and other viewers
-                  can open it.
+                  It uses PDFtext&apos;s old lock format, which only this app can open. Save a copy
+                  protected with standard AES-256 and the same password, so Acrobat, Chrome, Okular
+                  and other viewers can open it.
                 </p>
               </div>
               <button
@@ -269,7 +286,11 @@ export function UnlockPdfPage() {
                 onClick={() => void handleUpgradeLegacy()}
                 className="inline-flex items-center gap-2 rounded-xl border border-amber-300 bg-white px-4 py-2.5 text-sm font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-60"
               >
-                {isUpgrading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
+                {isUpgrading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Lock className="h-4 w-4" />
+                )}
                 Download AES-256 Copy
               </button>
             </div>

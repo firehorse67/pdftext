@@ -1,13 +1,5 @@
 import { useCallback, useState } from 'react';
-import {
-  Check,
-  Copy,
-  Download,
-  Loader2,
-  RotateCcw,
-  ScanText,
-  Search,
-} from 'lucide-react';
+import { Check, Copy, Download, Loader2, RotateCcw, ScanText, Search } from 'lucide-react';
 import { OrganizeToolShell, PdfDropzone } from '../components/OrganizeToolShell';
 import { extractDocumentLayout, getPdfPageCount } from '../lib/engineClient';
 import { parsePageRangeGroups } from '../lib/pdfOrganizeEngine';
@@ -149,7 +141,7 @@ export function OcrPdfPage() {
         if (extracted.text.trim()) {
           setOcrText(extracted.text);
           setOcrModeNote(
-            'OCR could not run here, so this is the PDF\'s embedded text layer instead of recognised text.',
+            "OCR could not run here, so this is the PDF's embedded text layer instead of recognised text.",
           );
         } else {
           throw ocrErr;
@@ -196,11 +188,13 @@ export function OcrPdfPage() {
         },
         {
           title: 'Run Local OCR',
-          description: 'Pages rasterize onto local canvas memory and run through WebAssembly Tesseract.',
+          description:
+            'Pages rasterize onto local canvas memory and run through WebAssembly Tesseract.',
         },
         {
           title: 'Search & Export',
-          description: 'Copy clean recognized paragraphs or save them as a searchable .txt document.',
+          description:
+            'Copy clean recognized paragraphs or save them as a searchable .txt document.',
         },
       ]}
     >
@@ -339,7 +333,11 @@ export function OcrPdfPage() {
                     onClick={handleCopy}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                   >
-                    {copied ? <Check className="h-3.5 w-3.5 text-brand" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copied ? (
+                      <Check className="h-3.5 w-3.5 text-brand" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
                     {copied ? 'Copied' : 'Copy Text'}
                   </button>
                   <button

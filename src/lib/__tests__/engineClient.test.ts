@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { getPdfPageCount, extractDocumentLayout, protectPdfBuffer, unlockPdfBuffer } from '../engineClient';
+import {
+  getPdfPageCount,
+  extractDocumentLayout,
+  protectPdfBuffer,
+  unlockPdfBuffer,
+} from '../engineClient';
 import { collectTransferables, isCallbackMarker, mapArgFunctions } from '../engineProtocol';
 import { generateSamplePdfBytes } from '../samplePdfGenerator';
 
@@ -10,7 +15,9 @@ describe('engineClient', () => {
     expect(await getPdfPageCount(sample)).toBe(2);
 
     const progress: number[] = [];
-    const layout = await extractDocumentLayout(sample.slice().buffer as ArrayBuffer, (page) => progress.push(page));
+    const layout = await extractDocumentLayout(sample.slice().buffer as ArrayBuffer, (page) =>
+      progress.push(page),
+    );
     expect(layout.totalPages).toBe(2);
     expect(progress).toEqual([1, 2]);
 

@@ -8,8 +8,8 @@ export function Footer() {
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-4 w-4 text-brand" />
           <span>
-            <strong className="font-semibold text-slate-700">PDFtext</strong> — 100% client-side
-            PDF tools. Zero server uploads.
+            <strong className="font-semibold text-slate-700">PDFtext</strong> — 100% client-side PDF
+            tools. Zero server uploads.
           </span>
         </div>
         <div className="flex items-center gap-5">

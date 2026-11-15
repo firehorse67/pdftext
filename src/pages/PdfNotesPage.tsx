@@ -177,7 +177,9 @@ export function PdfNotesPage() {
 
     // Only accept files the desktop launcher staged on this origin, never an arbitrary URL.
     if (openUrl && !/^\/__open__\/[A-Za-z0-9_-]+\.pdf$/.test(openUrl)) {
-      setError('Ignored an invalid file link. Open the PDF from your file manager or with Select PDF File.');
+      setError(
+        'Ignored an invalid file link. Open the PDF from your file manager or with Select PDF File.',
+      );
       window.history.replaceState({}, '', '/pdf-notes');
     } else if (openUrl) {
       let cancelled = false;
@@ -196,7 +198,9 @@ export function PdfNotesPage() {
         .catch((err) => {
           if (!cancelled) {
             setIsLoadingDoc(false);
-            setError(err instanceof Error ? err.message : 'Failed to open PDF from system launcher.');
+            setError(
+              err instanceof Error ? err.message : 'Failed to open PDF from system launcher.',
+            );
           }
         });
       return () => {
@@ -278,10 +282,7 @@ export function PdfNotesPage() {
   };
 
   const sortedNotes = useMemo(
-    () =>
-      notes
-        .slice()
-        .sort((a, b) => a.pageNumber - b.pageNumber || a.yFromTopPt - b.yFromTopPt),
+    () => notes.slice().sort((a, b) => a.pageNumber - b.pageNumber || a.yFromTopPt - b.yFromTopPt),
     [notes],
   );
 
@@ -301,7 +302,10 @@ export function PdfNotesPage() {
     if (!q || !loadedDoc) return [];
     const hits: Array<{ pageNumber: number; count: number }> = [];
     for (const p of loadedDoc.layout.pages) {
-      const fullText = p.items.map((it) => it.str).join(' ').toLowerCase();
+      const fullText = p.items
+        .map((it) => it.str)
+        .join(' ')
+        .toLowerCase();
       if (!fullText.includes(q)) continue;
       let count = 0;
       let pos = 0;
@@ -410,7 +414,8 @@ export function PdfNotesPage() {
       steps={[
         {
           title: 'Open Any PDF',
-          description: 'View locally in Chrome/Firefox or open directly as your default desktop PDF Viewer.',
+          description:
+            'View locally in Chrome/Firefox or open directly as your default desktop PDF Viewer.',
         },
         {
           title: 'Pin Sticky Notes',
@@ -418,7 +423,8 @@ export function PdfNotesPage() {
         },
         {
           title: 'Save Interoperable PDF or Markdown',
-          description: 'Writes native /Annots sticky notes readable in Okular, Acrobat, and Chrome, plus .md digests.',
+          description:
+            'Writes native /Annots sticky notes readable in Okular, Acrobat, and Chrome, plus .md digests.',
         },
       ]}
     >
@@ -695,7 +701,9 @@ export function PdfNotesPage() {
                         height: p.height,
                       }))
                   ).map((thumb) => {
-                    const pageNoteCount = notes.filter((n) => n.pageNumber === thumb.pageNumber).length;
+                    const pageNoteCount = notes.filter(
+                      (n) => n.pageNumber === thumb.pageNumber,
+                    ).length;
                     const active = selectedPage === thumb.pageNumber;
                     return (
                       <button
@@ -788,7 +796,9 @@ export function PdfNotesPage() {
                         setSelectedNoteId(id);
                         setShowNotesPanel(true);
                       }}
-                      onAddNote={(xPt, yFromTopPt) => addNoteAtPagePoint(selectedPage, xPt, yFromTopPt)}
+                      onAddNote={(xPt, yFromTopPt) =>
+                        addNoteAtPagePoint(selectedPage, xPt, yFromTopPt)
+                      }
                     />
                   )}
                 </div>
@@ -840,7 +850,9 @@ export function PdfNotesPage() {
                             onClick={() => setDefaultColorHex(s.hex)}
                             aria-label={`${s.label} pin color`}
                             className={`h-5 w-5 rounded-full border-2 ${
-                              defaultColorHex === s.hex ? 'border-slate-900 scale-110' : 'border-slate-300 shadow-xs'
+                              defaultColorHex === s.hex
+                                ? 'border-slate-900 scale-110'
+                                : 'border-slate-300 shadow-xs'
                             }`}
                             style={{ backgroundColor: s.hex }}
                           />
@@ -857,200 +869,206 @@ export function PdfNotesPage() {
                       </button>
                     </div>
                   </div>
-                <input
-                  type="text"
-                  value={defaultAuthor}
-                  onChange={(e) => setDefaultAuthor(e.target.value)}
-                  placeholder="Default Author (e.g. Reader)"
-                  aria-label="Default note author"
-                  className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-brand focus:outline-none"
-                />
-              </div>
-
-              {/* Active Note Editor */}
-              {selectedNote && (
-                <div className="space-y-2.5 rounded-xl border border-brand-border bg-brand-light/40 p-3.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-brand-dark">
-                      Note #{noteNumberById.get(selectedNote.id) ?? 1} • Page {selectedNote.pageNumber}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => deleteNote(selectedNote.id)}
-                      className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-red-600 hover:bg-red-50"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                      Delete
-                    </button>
-                  </div>
-
                   <input
                     type="text"
-                    value={selectedNote.title}
-                    onChange={(e) => updateNote(selectedNote.id, { title: e.target.value })}
-                    placeholder="Note subject / title"
-                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:border-brand focus:outline-none"
+                    value={defaultAuthor}
+                    onChange={(e) => setDefaultAuthor(e.target.value)}
+                    placeholder="Default Author (e.g. Reader)"
+                    aria-label="Default note author"
+                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-brand focus:outline-none"
                   />
+                </div>
 
-                  <textarea
-                    ref={authorInputRef}
-                    rows={3}
-                    value={selectedNote.contents}
-                    onChange={(e) => updateNote(selectedNote.id, { contents: e.target.value })}
-                    placeholder="Write your comment here... Saved inside standard PDF annotations."
-                    className="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs leading-relaxed text-slate-900 focus:border-brand focus:outline-none"
-                  />
+                {/* Active Note Editor */}
+                {selectedNote && (
+                  <div className="space-y-2.5 rounded-xl border border-brand-border bg-brand-light/40 p-3.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-brand-dark">
+                        Note #{noteNumberById.get(selectedNote.id) ?? 1} • Page{' '}
+                        {selectedNote.pageNumber}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => deleteNote(selectedNote.id)}
+                        className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-red-600 hover:bg-red-50"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        Delete
+                      </button>
+                    </div>
 
-                  <div className="flex items-center justify-between gap-2">
                     <input
                       type="text"
-                      value={selectedNote.author}
-                      onChange={(e) => updateNote(selectedNote.id, { author: e.target.value })}
-                      placeholder="Author"
-                      className="min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-700"
+                      value={selectedNote.title}
+                      onChange={(e) => updateNote(selectedNote.id, { title: e.target.value })}
+                      placeholder="Note subject / title"
+                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:border-brand focus:outline-none"
                     />
-                    <div className="flex items-center gap-1">
-                      {NOTE_SWATCHES.map((s) => (
-                        <button
-                          key={s.hex}
-                          type="button"
-                          onClick={() => updateNote(selectedNote.id, { colorHex: s.hex })}
-                          className={`h-4 w-4 rounded-full border ${
-                            selectedNote.colorHex === s.hex ? 'border-slate-900' : 'border-slate-200'
-                          }`}
-                          style={{ backgroundColor: s.hex }}
-                        />
-                      ))}
+
+                    <textarea
+                      ref={authorInputRef}
+                      rows={3}
+                      value={selectedNote.contents}
+                      onChange={(e) => updateNote(selectedNote.id, { contents: e.target.value })}
+                      placeholder="Write your comment here... Saved inside standard PDF annotations."
+                      className="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs leading-relaxed text-slate-900 focus:border-brand focus:outline-none"
+                    />
+
+                    <div className="flex items-center justify-between gap-2">
+                      <input
+                        type="text"
+                        value={selectedNote.author}
+                        onChange={(e) => updateNote(selectedNote.id, { author: e.target.value })}
+                        placeholder="Author"
+                        className="min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-700"
+                      />
+                      <div className="flex items-center gap-1">
+                        {NOTE_SWATCHES.map((s) => (
+                          <button
+                            key={s.hex}
+                            type="button"
+                            onClick={() => updateNote(selectedNote.id, { colorHex: s.hex })}
+                            className={`h-4 w-4 rounded-full border ${
+                              selectedNote.colorHex === s.hex
+                                ? 'border-slate-900'
+                                : 'border-slate-200'
+                            }`}
+                            style={{ backgroundColor: s.hex }}
+                          />
+                        ))}
+                      </div>
                     </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* Notes List */}
-              <div className="flex min-h-40 flex-1 flex-col rounded-xl border border-slate-200 bg-white p-3">
-                <div className="mb-2 flex items-center justify-between text-xs font-bold tracking-wider text-slate-500 uppercase">
-                  <span className="inline-flex items-center gap-1.5">
-                    <List className="h-3.5 w-3.5 text-brand" />
-                    All Notes ({sortedNotes.length})
-                  </span>
-                  {viewerMode !== 'add-note' && (
+                {/* Notes List */}
+                <div className="flex min-h-40 flex-1 flex-col rounded-xl border border-slate-200 bg-white p-3">
+                  <div className="mb-2 flex items-center justify-between text-xs font-bold tracking-wider text-slate-500 uppercase">
+                    <span className="inline-flex items-center gap-1.5">
+                      <List className="h-3.5 w-3.5 text-brand" />
+                      All Notes ({sortedNotes.length})
+                    </span>
+                    {viewerMode !== 'add-note' && (
+                      <button
+                        type="button"
+                        onClick={() => setViewerMode('add-note')}
+                        className="text-[11px] font-semibold text-brand-dark hover:underline"
+                      >
+                        + Add Note
+                      </button>
+                    )}
+                  </div>
+
+                  {sortedNotes.length === 0 ? (
+                    <div className="flex flex-1 flex-col items-center justify-center py-6 text-center text-xs text-slate-400">
+                      <MessageSquareText className="mb-1.5 h-6 w-6 text-slate-300" />
+                      Switch to <strong>Add Note</strong> mode and click any page to leave a
+                      comment.
+                    </div>
+                  ) : (
+                    <ul className="space-y-2 overflow-y-auto pr-1">
+                      {sortedNotes.map((note, idx) => {
+                        const active = note.id === selectedNoteId;
+                        return (
+                          <li key={note.id}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedNoteId(note.id);
+                                jumpToPage(note.pageNumber);
+                              }}
+                              className={`w-full rounded-lg border p-2.5 text-left transition ${
+                                active
+                                  ? 'border-brand bg-brand-light/50'
+                                  : 'border-slate-200 bg-slate-50/70 hover:bg-slate-100'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="inline-flex items-center gap-1.5 truncate text-xs font-bold text-slate-900">
+                                  <span
+                                    className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold ${
+                                      isLightHex(note.colorHex || '#aaff7f')
+                                        ? 'border-slate-700 text-slate-900'
+                                        : 'border-transparent text-white'
+                                    }`}
+                                    style={{ backgroundColor: note.colorHex || '#aaff7f' }}
+                                  >
+                                    {idx + 1}
+                                  </span>
+                                  <span className="truncate">
+                                    {note.title || `Note #${idx + 1}`}
+                                  </span>
+                                </span>
+                                <span className="shrink-0 text-[10px] font-semibold text-slate-500">
+                                  p.{note.pageNumber}
+                                </span>
+                              </div>
+                              <p className="mt-1 line-clamp-2 text-[11px] text-slate-600">
+                                {note.contents.trim() || '(Empty note — click to type)'}
+                              </p>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+
+                {/* Save / Export Controls */}
+                <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5">
+                  <label className="flex items-start gap-2 text-[11px] text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={burnBadges}
+                      onChange={(e) => {
+                        setResultBytes(null);
+                        setBurnBadges(e.target.checked);
+                      }}
+                      className="mt-0.5 h-3.5 w-3.5 accent-brand"
+                    />
+                    <span>Also stamp small numbered badge pins visibly onto pages</span>
+                  </label>
+
+                  <button
+                    type="button"
+                    disabled={isSaving || notes.every((n) => !n.contents.trim())}
+                    onClick={() => void handleSavePdf()}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-brand-hover disabled:opacity-50"
+                  >
+                    {isSaving ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span>Saving Annotated PDF...</span>
+                      </>
+                    ) : (
+                      <>
+                        <MessageSquareText className="h-4 w-4" />
+                        <span>Save PDF with Notes</span>
+                      </>
+                    )}
+                  </button>
+
+                  <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
-                      onClick={() => setViewerMode('add-note')}
-                      className="text-[11px] font-semibold text-brand-dark hover:underline"
+                      disabled={notes.every((n) => !n.contents.trim())}
+                      onClick={() => handleExportDigest('md')}
+                      className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
                     >
-                      + Add Note
+                      <Download className="h-3.5 w-3.5" />
+                      Export .md
                     </button>
-                  )}
-                </div>
-
-                {sortedNotes.length === 0 ? (
-                  <div className="flex flex-1 flex-col items-center justify-center py-6 text-center text-xs text-slate-400">
-                    <MessageSquareText className="mb-1.5 h-6 w-6 text-slate-300" />
-                    Switch to <strong>Add Note</strong> mode and click any page to leave a comment.
+                    <button
+                      type="button"
+                      disabled={notes.every((n) => !n.contents.trim())}
+                      onClick={() => handleExportDigest('txt')}
+                      className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Export .txt
+                    </button>
                   </div>
-                ) : (
-                  <ul className="space-y-2 overflow-y-auto pr-1">
-                    {sortedNotes.map((note, idx) => {
-                      const active = note.id === selectedNoteId;
-                      return (
-                        <li key={note.id}>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedNoteId(note.id);
-                              jumpToPage(note.pageNumber);
-                            }}
-                            className={`w-full rounded-lg border p-2.5 text-left transition ${
-                              active
-                                ? 'border-brand bg-brand-light/50'
-                                : 'border-slate-200 bg-slate-50/70 hover:bg-slate-100'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="inline-flex items-center gap-1.5 truncate text-xs font-bold text-slate-900">
-                                <span
-                                  className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold ${
-                                    isLightHex(note.colorHex || '#aaff7f')
-                                      ? 'border-slate-700 text-slate-900'
-                                      : 'border-transparent text-white'
-                                  }`}
-                                  style={{ backgroundColor: note.colorHex || '#aaff7f' }}
-                                >
-                                  {idx + 1}
-                                </span>
-                                <span className="truncate">{note.title || `Note #${idx + 1}`}</span>
-                              </span>
-                              <span className="shrink-0 text-[10px] font-semibold text-slate-500">
-                                p.{note.pageNumber}
-                              </span>
-                            </div>
-                            <p className="mt-1 line-clamp-2 text-[11px] text-slate-600">
-                              {note.contents.trim() || '(Empty note — click to type)'}
-                            </p>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
-
-              {/* Save / Export Controls */}
-              <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5">
-                <label className="flex items-start gap-2 text-[11px] text-slate-700">
-                  <input
-                    type="checkbox"
-                    checked={burnBadges}
-                    onChange={(e) => {
-                      setResultBytes(null);
-                      setBurnBadges(e.target.checked);
-                    }}
-                    className="mt-0.5 h-3.5 w-3.5 accent-brand"
-                  />
-                  <span>Also stamp small numbered badge pins visibly onto pages</span>
-                </label>
-
-                <button
-                  type="button"
-                  disabled={isSaving || notes.every((n) => !n.contents.trim())}
-                  onClick={() => void handleSavePdf()}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-brand-hover disabled:opacity-50"
-                >
-                  {isSaving ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>Saving Annotated PDF...</span>
-                    </>
-                  ) : (
-                    <>
-                      <MessageSquareText className="h-4 w-4" />
-                      <span>Save PDF with Notes</span>
-                    </>
-                  )}
-                </button>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    disabled={notes.every((n) => !n.contents.trim())}
-                    onClick={() => handleExportDigest('md')}
-                    className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    Export .md
-                  </button>
-                  <button
-                    type="button"
-                    disabled={notes.every((n) => !n.contents.trim())}
-                    onClick={() => handleExportDigest('txt')}
-                    className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    Export .txt
-                  </button>
                 </div>
-              </div>
               </aside>
             )}
           </div>
@@ -1063,7 +1081,9 @@ export function PdfNotesPage() {
                   <span>Annotated PDF Ready</span>
                 </div>
                 <p className="mt-1 text-xs text-slate-700">
-                  Saved with <strong>{notes.filter((n) => n.contents.trim()).length}</strong> standard PDF sticky-note annotations (readable in Okular, Acrobat, Chrome, and Master PDF Editor).
+                  Saved with <strong>{notes.filter((n) => n.contents.trim()).length}</strong>{' '}
+                  standard PDF sticky-note annotations (readable in Okular, Acrobat, Chrome, and
+                  Master PDF Editor).
                 </p>
               </div>
               <button
@@ -1154,9 +1174,7 @@ function InteractiveViewerPage({
           <div
             key={note.id}
             style={{ left: `${leftPct}%`, top: `${topPct}%` }}
-            className={`absolute -translate-x-1/2 -translate-y-1/2 ${
-              isSelected ? 'z-30' : 'z-20'
-            }`}
+            className={`absolute -translate-x-1/2 -translate-y-1/2 ${isSelected ? 'z-30' : 'z-20'}`}
           >
             <button
               type="button"
@@ -1256,9 +1274,7 @@ function ContinuousPageCard({
     };
   }, [buffer, pageMeta.pageNumber, isVisible, zoomPct, showNotesPanel]);
 
-  const aspectHeightPx = Math.round(
-    stageWidthPx * (pageMeta.height / Math.max(1, pageMeta.width)),
-  );
+  const aspectHeightPx = Math.round(stageWidthPx * (pageMeta.height / Math.max(1, pageMeta.width)));
 
   return (
     <div

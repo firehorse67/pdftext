@@ -34,9 +34,7 @@ self.addEventListener('activate', (event) => {
       .keys()
       .then((keys) =>
         Promise.all(
-          keys
-            .filter((key) => key !== CACHE_VERSION)
-            .map((oldKey) => caches.delete(oldKey)),
+          keys.filter((key) => key !== CACHE_VERSION).map((oldKey) => caches.delete(oldKey)),
         ),
       )
       .then(() => self.clients.claim()),

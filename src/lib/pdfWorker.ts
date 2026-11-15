@@ -6,7 +6,8 @@ import pdfWorkerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 // Node (Vitest) has neither `window` nor `WorkerGlobalScope`, and uses pdf.js's fake worker.
 const isBrowserLike =
   typeof window !== 'undefined' ||
-  (typeof self !== 'undefined' && typeof (self as { importScripts?: unknown }).importScripts === 'function') ||
+  (typeof self !== 'undefined' &&
+    typeof (self as { importScripts?: unknown }).importScripts === 'function') ||
   (typeof self !== 'undefined' && 'WorkerGlobalScope' in self);
 
 if (isBrowserLike) {

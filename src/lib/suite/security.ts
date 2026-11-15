@@ -59,8 +59,7 @@ function sha256(data: Uint8Array): Uint8Array {
   view.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
 
   const h = new Uint32Array([
-    0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
-    0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+    0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
   ]);
   const w = new Uint32Array(64);
   const rotr = (v: number, n: number) => (v >>> n) | (v << (32 - n));
@@ -171,9 +170,14 @@ export async function protectPdfBuffer(
   }
 
   const rawBytes = toUint8Array(buffer);
-  const srcDoc = await PDFDocument.load(rawBytes, { ignoreEncryption: true, updateMetadata: false });
+  const srcDoc = await PDFDocument.load(rawBytes, {
+    ignoreEncryption: true,
+    updateMetadata: false,
+  });
   if (srcDoc.isEncrypted) {
-    throw new Error('This PDF is already encrypted. Unlock it first, then protect it with a new password.');
+    throw new Error(
+      'This PDF is already encrypted. Unlock it first, then protect it with a new password.',
+    );
   }
   const mode = options.mode ?? 'lock-cover';
 
@@ -237,7 +241,8 @@ export async function inspectPdfSecurity(
   return {
     isPdfTextLocked,
     isLegacyEnvelope: isPdfTextLocked,
-    isEncryptedOrRestricted: isPdfTextLocked || doc.isEncrypted || keywords.includes('pdftext-shield:'),
+    isEncryptedOrRestricted:
+      isPdfTextLocked || doc.isEncrypted || keywords.includes('pdftext-shield:'),
     allowPrinting: !keywords.includes('print=no'),
     allowCopying: !keywords.includes('copy=no'),
   };

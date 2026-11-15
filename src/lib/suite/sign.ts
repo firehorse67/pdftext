@@ -2,11 +2,7 @@
 import { PDFDocument, StandardFonts, rgb } from '@cantoo/pdf-lib';
 
 export type SignaturePosition =
-  | 'bottom-right'
-  | 'bottom-left'
-  | 'bottom-center'
-  | 'center'
-  | 'top-right';
+  'bottom-right' | 'bottom-left' | 'bottom-center' | 'center' | 'top-right';
 
 export interface SignPdfOptions {
   pageNumber: number; // 1-based, or 0 for all pages

@@ -35,7 +35,9 @@ function getWorker(): Worker | null {
   if (typeof Worker === 'undefined') return null;
   if (worker) return worker;
   try {
-    worker = new Worker(new URL('../workers/pdfEngine.worker.ts', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('../workers/pdfEngine.worker.ts', import.meta.url), {
+      type: 'module',
+    });
   } catch {
     return null;
   }
@@ -55,7 +57,9 @@ function getWorker(): Worker | null {
   };
   worker.onerror = (event) => {
     event.preventDefault();
-    failAll(`The PDF engine stopped unexpectedly${event.message ? `: ${event.message}` : ''}. Please try again.`);
+    failAll(
+      `The PDF engine stopped unexpectedly${event.message ? `: ${event.message}` : ''}. Please try again.`,
+    );
     worker?.terminate();
     worker = null;
   };

@@ -302,8 +302,7 @@ export async function extractDocumentLayout(
 
         // Baseline skew > ~8.5 deg or inverted horizontal text indicates vertical/angled labels,
         // while keeping horizontal italic text (where vt[1] ~ 0 and only vt[2] slants).
-        const isRotated =
-          scaleX > 0 && (Math.abs(vt[1]) / scaleX > 0.15 || vt[0] < -0.1 * scaleX);
+        const isRotated = scaleX > 0 && (Math.abs(vt[1]) / scaleX > 0.15 || vt[0] < -0.1 * scaleX);
 
         const styleFamily = styles[rawItem.fontName]?.fontFamily ?? '';
         const fontId = `${rawItem.fontName} ${styleFamily}`.toLowerCase();
@@ -410,7 +409,9 @@ function buildVisualLine(items: PositionedTextItem[]): VisualLine {
       const prevRight = prev.x + prev.width;
       const gap = item.x - prevRight;
       const avgCharWidth =
-        prev.str.length > 0 ? Math.max(prev.width / prev.str.length, item.fontSize * 0.25) : item.fontSize * 0.4;
+        prev.str.length > 0
+          ? Math.max(prev.width / prev.str.length, item.fontSize * 0.25)
+          : item.fontSize * 0.4;
       const prevEndsWithSpaceOrHyphen = /[\s-]$/.test(text);
       const currStartsWithPunct = /^[,.;:!?)]/.test(clean);
 
@@ -688,11 +689,9 @@ function stripMidPageBannersAndCustomPhrases(
     for (const line of lines) {
       const trimmed = line.text.trim();
       const lower = trimmed.toLowerCase();
-      const matchesCustom =
-        customPhrases.some((phrase) => lower.includes(phrase));
+      const matchesCustom = customPhrases.some((phrase) => lower.includes(phrase));
       const matchesBanner =
-        repeatedBanners.size > 0 &&
-        repeatedBanners.has(normalizeMarginSignature(trimmed));
+        repeatedBanners.size > 0 && repeatedBanners.has(normalizeMarginSignature(trimmed));
 
       if (matchesCustom || matchesBanner) {
         strippedCount++;
@@ -770,7 +769,10 @@ function buildChartRegions(boxes: GraphicBox[], pageWidth: number): ChartRegion[
     const width = maxR - minX;
     const height = maxB - minY;
     // A cluster with multiple graphic primitives or a compact standalone diagram box
-    if ((count >= 2 && width >= 40 && height >= 30) || (width >= 50 && height >= 40 && width < pageWidth * 0.72)) {
+    if (
+      (count >= 2 && width >= 40 && height >= 30) ||
+      (width >= 50 && height >= 40 && width < pageWidth * 0.72)
+    ) {
       vectorRegions.push({
         kind: 'vector',
         x: minX,
@@ -867,7 +869,12 @@ function filterChartAndFigureLines(
       );
     });
 
-    if (insideOrNearChart && trimmed.length < 45 && !endsWithSentencePunct && !BULLET_LINE_RE.test(trimmed)) {
+    if (
+      insideOrNearChart &&
+      trimmed.length < 45 &&
+      !endsWithSentencePunct &&
+      !BULLET_LINE_RE.test(trimmed)
+    ) {
       strippedCount++;
       continue;
     }
@@ -1053,7 +1060,9 @@ function segmentRightColumnRows(
     const prevShort = prev.right < rightColMinX + rightColMaxWidth * 0.85;
     const leftCellStartsHere =
       (prevTerminalPunct || prevShort) &&
-      leftCells.some((cell) => Math.abs(cell.firstBaselineY - curr.baselineY) <= 0.5 * tableLeading);
+      leftCells.some(
+        (cell) => Math.abs(cell.firstBaselineY - curr.baselineY) <= 0.5 * tableLeading,
+      );
     const ruleBetween = hasHorizontalRuleBetween(prev, curr, boxes, minRuleWidth);
     const largeGap = gap > tableLeading * 1.38;
 
@@ -1288,9 +1297,7 @@ function isHeadingLine(
 
   const isSignificantlyLarger =
     line.fontSize >= bodyFontSize * 1.15 &&
-    (line.isBold ||
-      localBodyFontSize === undefined ||
-      line.fontSize >= localBodyFontSize * 1.12);
+    (line.isBold || localBodyFontSize === undefined || line.fontSize >= localBodyFontSize * 1.12);
   const isCompactBold =
     line.isBold &&
     line.right - line.x < colWidth * 0.85 &&
@@ -1526,9 +1533,7 @@ function joinBlocksToString(
 ): string {
   if (blocks.length === 0) return '';
   if (separateAllLines) {
-    return blocks
-      .map((b) => (outputFormat === 'md' ? formatBlockMarkdown(b) : b.text))
-      .join('\n');
+    return blocks.map((b) => (outputFormat === 'md' ? formatBlockMarkdown(b) : b.text)).join('\n');
   }
 
   if (outputFormat === 'txt') {
@@ -1644,7 +1649,9 @@ export function formatExtractedLayout(
       );
       paragraphCount += blocks.filter((b) => b.type !== 'list-item').length;
       const divider =
-        options.outputFormat === 'md' ? `<!-- Page ${pageNumber} -->` : `--- Page ${pageNumber} ---`;
+        options.outputFormat === 'md'
+          ? `<!-- Page ${pageNumber} -->`
+          : `--- Page ${pageNumber} ---`;
       if (content) {
         pageStrings.push(`${divider}\n\n${content}`);
       } else {
@@ -1667,11 +1674,7 @@ export function formatExtractedLayout(
           firstCurr.type === 'paragraph' &&
           !endsWithTerminalPunct
         ) {
-          lastPrev.text = joinWithDehyphenation(
-            lastPrev.text,
-            firstCurr.text,
-            options.dehyphenate,
-          );
+          lastPrev.text = joinWithDehyphenation(lastPrev.text, firstCurr.text, options.dehyphenate);
           mergedBlocks.push(...blocks.slice(1));
           continue;
         }

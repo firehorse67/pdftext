@@ -4,11 +4,7 @@ import { OrganizeToolShell, PdfDropzone } from '../components/OrganizeToolShell'
 import { getPdfPageCount } from '../lib/engineClient';
 import { buildZipArchive } from '../lib/pdfOrganizeEngine';
 import { renderPdfPagesToImages, type RenderedPdfImage } from '../lib/pdfSuiteEngine';
-import {
-  formatBytes,
-  readSinglePdfFile,
-  triggerBlobDownload,
-} from '../lib/pdfThumbnails';
+import { formatBytes, readSinglePdfFile, triggerBlobDownload } from '../lib/pdfThumbnails';
 import { generateSamplePdfBytes } from '../lib/samplePdfGenerator';
 
 interface LoadedDoc {
@@ -113,7 +109,8 @@ export function PdfToImagesPage() {
         },
         {
           title: 'Save Images or ZIP',
-          description: 'Download individual page images or package the full gallery in one .zip archive.',
+          description:
+            'Download individual page images or package the full gallery in one .zip archive.',
         },
       ]}
     >
@@ -278,9 +275,7 @@ export function PdfToImagesPage() {
                       </div>
                       <button
                         type="button"
-                        onClick={() =>
-                          triggerBlobDownload(img.bytes, img.fileName, img.mimeType)
-                        }
+                        onClick={() => triggerBlobDownload(img.bytes, img.fileName, img.mimeType)}
                         className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-brand-border bg-brand-light px-2.5 py-1.5 text-xs font-semibold text-brand-dark hover:bg-brand hover:text-white"
                       >
                         <Download className="h-3.5 w-3.5" />

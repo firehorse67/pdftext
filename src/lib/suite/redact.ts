@@ -33,9 +33,7 @@ export async function redactPdfBuffer(
   options: RedactPdfOptions,
 ): Promise<RedactPdfResult> {
   const arrayBuffer = toArrayBuffer(buffer);
-  const terms = options.searchTerms
-    .map((t) => t.trim().toLowerCase())
-    .filter((t) => t.length > 0);
+  const terms = options.searchTerms.map((t) => t.trim().toLowerCase()).filter((t) => t.length > 0);
   const manualBoxes = options.manualBoxes ?? [];
 
   const doc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });

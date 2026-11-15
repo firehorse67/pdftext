@@ -13,7 +13,11 @@ import {
 } from 'lucide-react';
 import { OrganizeToolShell, PdfDropzone } from '../components/OrganizeToolShell';
 import { getPdfPageCount, redactPdfBuffer } from '../lib/engineClient';
-import { flattenPdfPagesInBrowser, type RedactPdfResult, type RedactionBox } from '../lib/pdfSuiteEngine';
+import {
+  flattenPdfPagesInBrowser,
+  type RedactPdfResult,
+  type RedactionBox,
+} from '../lib/pdfSuiteEngine';
 import {
   deriveOutputFileName,
   formatBytes,
@@ -230,11 +234,13 @@ export function RedactPdfPage() {
         },
         {
           title: 'Draw Boxes & Keywords',
-          description: 'Click-and-drag directly over the PDF page preview or list keywords to redact.',
+          description:
+            'Click-and-drag directly over the PDF page preview or list keywords to redact.',
         },
         {
           title: 'Flatten & Download',
-          description: 'Black out matches, scrub metadata, and flatten pages so redacted text cannot be copied.',
+          description:
+            'Black out matches, scrub metadata, and flatten pages so redacted text cannot be copied.',
         },
       ]}
     >
@@ -364,7 +370,9 @@ export function RedactPdfPage() {
                 </label>
 
                 <fieldset className="space-y-2">
-                  <legend className="text-xs font-bold tracking-wider text-slate-500 uppercase">Output</legend>
+                  <legend className="text-xs font-bold tracking-wider text-slate-500 uppercase">
+                    Output
+                  </legend>
                   {(
                     [
                       [
@@ -382,7 +390,9 @@ export function RedactPdfPage() {
                     <label
                       key={label}
                       className={`flex cursor-pointer gap-2 rounded-lg border p-2.5 text-xs ${
-                        flattenPages === value ? 'border-brand bg-brand-light' : 'border-slate-200 bg-white'
+                        flattenPages === value
+                          ? 'border-brand bg-brand-light'
+                          : 'border-slate-200 bg-white'
                       }`}
                     >
                       <input
@@ -396,7 +406,11 @@ export function RedactPdfPage() {
                         className="mt-0.5 h-4 w-4 accent-brand"
                       />
                       <span>
-                        <span className={`block font-semibold ${value ? 'text-slate-800' : 'text-red-700'}`}>{label}</span>
+                        <span
+                          className={`block font-semibold ${value ? 'text-slate-800' : 'text-red-700'}`}
+                        >
+                          {label}
+                        </span>
                         <span className="block text-slate-500">{hint}</span>
                       </span>
                     </label>
@@ -565,8 +579,8 @@ export function RedactPdfPage() {
                 </p>
                 {!resultFlattened && (
                   <p className="mt-1 text-xs font-semibold text-red-700">
-                    Cover only: the text under the black boxes is still in this file. Don&apos;t share it as
-                    a redacted document.
+                    Cover only: the text under the black boxes is still in this file. Don&apos;t
+                    share it as a redacted document.
                   </p>
                 )}
               </div>

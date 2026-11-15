@@ -13,7 +13,10 @@ let nextBufferId = 1;
 function signaturesFor(buffer: ArrayBuffer | Uint8Array): Promise<PdfSignatureInfo> {
   let pending = signatureCache.get(buffer);
   if (!pending) {
-    pending = inspectDigitalSignatures(buffer).catch(() => ({ signatureCount: 0, isCertified: false }));
+    pending = inspectDigitalSignatures(buffer).catch(() => ({
+      signatureCount: 0,
+      isCertified: false,
+    }));
     signatureCache.set(buffer, pending);
   }
   return pending;
@@ -60,8 +63,8 @@ export function SignedPdfNotice({ sources }: { sources: readonly PdfSource[] }) 
       <FileSignature className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
       <span>
         {info.isCertified ? 'This PDF is certified' : 'This PDF is digitally signed'}
-        {count > 0 && ` (${count} signature${count === 1 ? '' : 's'})`}. Saving changes with this tool
-        will invalidate the signature, so keep the original if you need it to stay verifiable.
+        {count > 0 && ` (${count} signature${count === 1 ? '' : 's'})`}. Saving changes with this
+        tool will invalidate the signature, so keep the original if you need it to stay verifiable.
       </span>
     </div>
   );

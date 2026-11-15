@@ -2,12 +2,7 @@
 import { PDFDocument, StandardFonts, rgb } from '@cantoo/pdf-lib';
 
 export type PageNumberPosition =
-  | 'bottom-center'
-  | 'bottom-right'
-  | 'bottom-left'
-  | 'top-center'
-  | 'top-right'
-  | 'top-left';
+  'bottom-center' | 'bottom-right' | 'bottom-left' | 'top-center' | 'top-right' | 'top-left';
 
 export type PageNumberFormat = 'n' | 'page-n' | 'n-of-total' | 'page-n-of-total';
 

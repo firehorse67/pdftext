@@ -2,7 +2,10 @@ import { useCallback, useState } from 'react';
 import { CheckCircle2, Download, Loader2, Lock, RotateCcw } from 'lucide-react';
 import { OrganizeToolShell, PdfDropzone } from '../components/OrganizeToolShell';
 import { getPdfPageCount, protectPdfBuffer } from '../lib/engineClient';
-import { findUnsupportedPdfPasswordChars, type PdfEncryptionAlgorithm } from '../lib/pdfSuiteEngine';
+import {
+  findUnsupportedPdfPasswordChars,
+  type PdfEncryptionAlgorithm,
+} from '../lib/pdfSuiteEngine';
 import {
   deriveOutputFileName,
   formatBytes,
@@ -123,11 +126,13 @@ export function ProtectPdfPage() {
         },
         {
           title: 'Set Password & Permissions',
-          description: 'Encrypt document objects with standard /Encrypt password protection or restrict printing and copying.',
+          description:
+            'Encrypt document objects with standard /Encrypt password protection or restrict printing and copying.',
         },
         {
           title: 'Download Protected PDF',
-          description: 'Prompts for your password in any standard PDF viewer and unlocks cleanly in Unlock PDF.',
+          description:
+            'Prompts for your password in any standard PDF viewer and unlocks cleanly in Unlock PDF.',
         },
       ]}
     >
@@ -183,7 +188,9 @@ export function ProtectPdfPage() {
                 Standard Password Encryption (Recommended)
               </div>
               <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                Standard PDF password encryption: Adobe Acrobat, Okular, Chrome, Firefox, and Edge ask for the password on open. The whole document is kept, including bookmarks and forms.
+                Standard PDF password encryption: Adobe Acrobat, Okular, Chrome, Firefox, and Edge
+                ask for the password on open. The whole document is kept, including bookmarks and
+                forms.
               </p>
             </button>
 
@@ -199,9 +206,13 @@ export function ProtectPdfPage() {
                   : 'border-slate-200 bg-white hover:border-slate-300'
               }`}
             >
-              <div className="text-sm font-bold text-slate-900">Owner Permissions &amp; Metadata Shield</div>
+              <div className="text-sm font-bold text-slate-900">
+                Owner Permissions &amp; Metadata Shield
+              </div>
               <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                Opens without a password, but the file is encrypted under your permissions password so viewers apply the print/copy limits. Viewers honour these limits voluntarily; they stop casual copying, not a determined user.
+                Opens without a password, but the file is encrypted under your permissions password
+                so viewers apply the print/copy limits. Viewers honour these limits voluntarily;
+                they stop casual copying, not a determined user.
               </p>
             </button>
           </div>
@@ -257,8 +268,9 @@ export function ProtectPdfPage() {
                   className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand focus:outline-none"
                 />
                 <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
-                  Lets you lift the print/copy limits in Acrobat later. Must differ from the document
-                  password, or the limits won&apos;t apply. Unlock PDF works with either password.
+                  Lets you lift the print/copy limits in Acrobat later. Must differ from the
+                  document password, or the limits won&apos;t apply. Unlock PDF works with either
+                  password.
                 </p>
               </div>
             )}
@@ -266,8 +278,8 @@ export function ProtectPdfPage() {
             {unsupportedChars.length > 0 && (
               <p className="text-xs font-medium text-red-600">
                 With RC4, PDF viewers can&apos;t reliably match these password characters:{' '}
-                {unsupportedChars.join(' ')}. Use letters, numbers, spaces and common symbols (accented letters
-                like é are fine), or switch to AES-256.
+                {unsupportedChars.join(' ')}. Use letters, numbers, spaces and common symbols
+                (accented letters like é are fine), or switch to AES-256.
               </p>
             )}
 
@@ -278,8 +290,16 @@ export function ProtectPdfPage() {
               <div className="mt-1.5 flex flex-wrap gap-2">
                 {(
                   [
-                    ['aes-256', 'AES-256 (Recommended)', 'Strong, modern. Any password characters.'],
-                    ['rc4-128', 'RC4 128-bit (Older viewers)', 'For readers older than ~2010. Weak; use a long password.'],
+                    [
+                      'aes-256',
+                      'AES-256 (Recommended)',
+                      'Strong, modern. Any password characters.',
+                    ],
+                    [
+                      'rc4-128',
+                      'RC4 128-bit (Older viewers)',
+                      'For readers older than ~2010. Weak; use a long password.',
+                    ],
                   ] as const
                 ).map(([value, label, hint]) => (
                   <button
@@ -364,7 +384,8 @@ export function ProtectPdfPage() {
                   <span>PDF Protected Successfully</span>
                 </div>
                 <p className="mt-1 text-xs text-slate-700">
-                  Protected size: {formatBytes(resultBytes.byteLength)}. Keep your password safe to unlock it later.
+                  Protected size: {formatBytes(resultBytes.byteLength)}. Keep your password safe to
+                  unlock it later.
                 </p>
               </div>
               <button

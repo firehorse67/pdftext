@@ -150,9 +150,7 @@ describe('end-to-end sample PDF extraction', () => {
       '• Automated de-hyphenation restores split words across line boundaries without altering genuine compound terms like browser-first or plain-text.',
     );
     // Cross-page sentence merged seamlessly without page divider
-    expect(result.text).toContain(
-      'first page remains open without terminal punctuation',
-    );
+    expect(result.text).toContain('first page remains open without terminal punctuation');
 
     // Stripped running headers, footers, and chart labels
     expect(result.text).not.toContain('Q4 Strategic Research Report — Internal Briefing');
@@ -375,12 +373,10 @@ describe('end-to-end sample PDF extraction', () => {
             // Row 1: multi-line Who cell including short trailing "friend)" inside vector border
             makeItem('Agricultural', 42, 80, { width: 56, fontSize: 10 }),
             makeItem('Local resident', 112, 80, { width: 65, fontSize: 10 }),
-            makeItem(
-              'Concern raised about farmers spraying crops along adjacent',
-              205,
-              80,
-              { width: 335, fontSize: 10 },
-            ),
+            makeItem('Concern raised about farmers spraying crops along adjacent', 205, 80, {
+              width: 335,
+              fontSize: 10,
+            }),
             makeItem('(on behalf of a', 112, 92, { width: 62, fontSize: 10 }),
             makeItem('land near the trail during peak seasonal periods.', 205, 92, {
               width: 240,
@@ -424,9 +420,7 @@ describe('end-to-end sample PDF extraction', () => {
           pageNumber: 1,
           width: 595,
           height: 842,
-          graphicBoxes: [
-            { kind: 'vector', x: 38, yFromTop: 150, width: 520, height: 110 },
-          ],
+          graphicBoxes: [{ kind: 'vector', x: 38, yFromTop: 150, width: 520, height: 110 }],
           items: [
             makeItem('Consultation Findings', 42, 70, { width: 190, fontSize: 16, isBold: true }),
             makeItem('• Improve trail surface drainage.', 42, 102, { width: 220 }),
@@ -461,12 +455,11 @@ describe('end-to-end sample PDF extraction', () => {
       height: 842,
       graphicBoxes: [],
       items: [
-        makeItem(
-          'Consultation Summary Report 13 Regional Greenway Trail:',
-          42,
-          280,
-          { width: 380, fontSize: 10, isBold: true },
-        ),
+        makeItem('Consultation Summary Report 13 Regional Greenway Trail:', 42, 280, {
+          width: 380,
+          fontSize: 10,
+          isBold: true,
+        }),
         makeItem('Watermark Boilerplate Line', 42, 305, { width: 180, fontSize: 10 }),
         makeItem(bodyText, 42, 340, { width: 420, fontSize: 11 }),
         makeItem('Local resident', 42, 370, { width: 70, fontSize: 10 }),
@@ -484,24 +477,22 @@ describe('end-to-end sample PDF extraction', () => {
     };
 
     const detected = detectRepeatedMidPageBanners(doc);
-    expect(detected).toContain(
-      'Consultation Summary Report 13 Regional Greenway Trail:',
-    );
+    expect(detected).toContain('Consultation Summary Report 13 Regional Greenway Trail:');
 
     const cleaned = formatExtractedLayout(doc, {
       stripRepeatedBanners: true,
       customStripPhrases: 'Watermark Boilerplate',
     });
-    expect(cleaned.text).not.toContain(
-      'Consultation Summary Report 13 Regional Greenway Trail:',
-    );
+    expect(cleaned.text).not.toContain('Consultation Summary Report 13 Regional Greenway Trail:');
     expect(cleaned.text).not.toContain('Watermark Boilerplate Line');
     expect(cleaned.text).toContain('Local resident');
     expect(cleaned.text).toContain('Page three summarizes community workshop feedback.');
   });
 
   it('splits extracted text into AI/Wiki chunks by section headings and token limits', () => {
-    const longPara = 'Community consultation feedback continues across multiple paragraphs. '.repeat(22).trim();
+    const longPara = 'Community consultation feedback continues across multiple paragraphs. '
+      .repeat(22)
+      .trim();
     const sampleDoc =
       '## 1. Executive Summary\n\n' +
       longPara +

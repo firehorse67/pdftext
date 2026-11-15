@@ -1,13 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": [
-    "typescript",
-    "react",
-    "unicorn",
-    "oxc",
-    "import",
-    "vitest"
-  ],
+  "plugins": ["typescript", "react", "unicorn", "oxc", "import", "vitest"],
   "categories": {
     "correctness": "error",
     "suspicious": "warn"
@@ -37,14 +30,9 @@
     "no-underscore-dangle": [
       "warn",
       {
-        "allow": [
-          "__engineCallback"
-        ]
+        "allow": ["__engineCallback"]
       }
     ]
   },
-  "ignorePatterns": [
-    "dist/**",
-    "public/sw.js"
-  ]
+  "ignorePatterns": ["dist/**", "public/sw.js"]
 }

@@ -51,8 +51,7 @@ export async function compressPdfBuffer(
 
   const compressedBytes = bytes.byteLength;
   const savedBytes = Math.max(0, originalBytes - compressedBytes);
-  const savedPercentage =
-    originalBytes > 0 ? Math.round((savedBytes / originalBytes) * 100) : 0;
+  const savedPercentage = originalBytes > 0 ? Math.round((savedBytes / originalBytes) * 100) : 0;
 
   return {
     bytes,
@@ -101,8 +100,7 @@ export async function rasterizeAndCompressPdfInBrowser(
       originalBytes,
       compressedBytes: cleanedBytes.byteLength,
       savedBytes,
-      savedPercentage:
-        originalBytes > 0 ? Math.round((savedBytes / originalBytes) * 100) : 0,
+      savedPercentage: originalBytes > 0 ? Math.round((savedBytes / originalBytes) * 100) : 0,
       pageCount: rendered.length,
     };
   }
@@ -113,8 +111,7 @@ export async function rasterizeAndCompressPdfInBrowser(
     originalBytes,
     compressedBytes: bytes.byteLength,
     savedBytes,
-    savedPercentage:
-      originalBytes > 0 ? Math.round((savedBytes / originalBytes) * 100) : 0,
+    savedPercentage: originalBytes > 0 ? Math.round((savedBytes / originalBytes) * 100) : 0,
     pageCount: rendered.length,
   };
 }

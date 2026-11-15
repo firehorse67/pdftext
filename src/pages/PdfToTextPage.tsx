@@ -223,9 +223,7 @@ export function PdfToTextPage() {
         setActiveDocId((prevId) => prevId ?? newlyLoaded[0]?.id ?? null);
       } catch (err) {
         const message =
-          err instanceof Error
-            ? err.message
-            : 'Unable to parse this PDF file in the browser.';
+          err instanceof Error ? err.message : 'Unable to parse this PDF file in the browser.';
         setError(message);
       } finally {
         setIsProcessing(false);
@@ -287,10 +285,7 @@ export function PdfToTextPage() {
     }
   }, [processBatchBuffers]);
 
-  const updateOption = <K extends keyof PdfToTextOptions>(
-    key: K,
-    value: PdfToTextOptions[K],
-  ) => {
+  const updateOption = <K extends keyof PdfToTextOptions>(key: K, value: PdfToTextOptions[K]) => {
     if (activeDoc) {
       setManualEditsById((prev) => {
         const next = { ...prev };
@@ -345,8 +340,7 @@ export function PdfToTextPage() {
     if (docsQueue.length === 0) return;
     const encoder = new TextEncoder();
     const zipEntries = docsQueue.map((doc) => {
-      const text =
-        manualEditsById[doc.id] ?? formatExtractedLayout(doc.layout, options).text;
+      const text = manualEditsById[doc.id] ?? formatExtractedLayout(doc.layout, options).text;
       const base = doc.fileName.replace(/\.pdf$/i, '') || 'document';
       return {
         fileName: `${base}.${ext}`,
@@ -360,20 +354,13 @@ export function PdfToTextPage() {
   const handleDownloadCombinedCorpus = () => {
     if (docsQueue.length === 0) return;
     const parts = docsQueue.map((doc) => {
-      const text =
-        manualEditsById[doc.id] ?? formatExtractedLayout(doc.layout, options).text;
+      const text = manualEditsById[doc.id] ?? formatExtractedLayout(doc.layout, options).text;
       const header =
-        options.outputFormat === 'md'
-          ? `# ${doc.fileName}`
-          : `=== ${doc.fileName} ===`;
+        options.outputFormat === 'md' ? `# ${doc.fileName}` : `=== ${doc.fileName} ===`;
       return `${header}\n\n${text}`;
     });
     const combined = parts.join('\n\n---\n\n');
-    triggerBlobDownload(
-      new TextEncoder().encode(combined),
-      `combined-corpus.${ext}`,
-      mimeType,
-    );
+    triggerBlobDownload(new TextEncoder().encode(combined), `combined-corpus.${ext}`, mimeType);
   };
 
   const handleRemoveQueueDoc = (id: string) => {
@@ -427,8 +414,8 @@ export function PdfToTextPage() {
           PDF to Plain Text & Wiki Markdown
         </h1>
         <p className="mx-auto mt-2.5 max-w-2xl text-sm text-slate-600 sm:text-base">
-          Convert single or batch text-based PDFs into readable plain text or Wiki Markdown
-          tables, strip repeating banners, and split large reports into AI-ready chunks.
+          Convert single or batch text-based PDFs into readable plain text or Wiki Markdown tables,
+          strip repeating banners, and split large reports into AI-ready chunks.
         </p>
         <div className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-brand-border bg-brand-light px-3.5 py-1 text-xs font-semibold text-brand-dark">
           <ShieldCheck className="h-3.5 w-3.5" />
@@ -528,8 +515,8 @@ export function PdfToTextPage() {
           <div className="space-y-5">
             {isProcessing && progress && (
               <div className="rounded-xl border border-brand-border bg-brand-light px-4 py-2.5 text-xs font-semibold text-brand-dark">
-                Processing file {progress.fileIndex} of {progress.totalFiles}: {progress.fileName} (page{' '}
-                {progress.page} / {progress.total})...
+                Processing file {progress.fileIndex} of {progress.totalFiles}: {progress.fileName}{' '}
+                (page {progress.page} / {progress.total})...
               </div>
             )}
 
@@ -787,10 +774,7 @@ export function PdfToTextPage() {
                           label="Pages"
                           value={`${stats.pagesProcessed} / ${stats.totalPages}`}
                         />
-                        <StatBox
-                          label="Paragraphs"
-                          value={stats.paragraphCount.toLocaleString()}
-                        />
+                        <StatBox label="Paragraphs" value={stats.paragraphCount.toLocaleString()} />
                         <StatBox label="Words" value={stats.wordCount.toLocaleString()} />
                         <StatBox
                           label="Est. AI Tokens"
@@ -924,9 +908,7 @@ export function PdfToTextPage() {
 
                       <button
                         type="button"
-                        onClick={() =>
-                          setFontMode((prev) => (prev === 'sans' ? 'mono' : 'sans'))
-                        }
+                        onClick={() => setFontMode((prev) => (prev === 'sans' ? 'mono' : 'sans'))}
                         className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
                         title="Toggle Sans / Monospace font"
                       >
@@ -982,7 +964,11 @@ export function PdfToTextPage() {
                     </div>
                   </div>
 
-                  <div className={showInspector ? 'grid flex-1 gap-3 lg:grid-cols-2' : 'flex flex-1 flex-col'}>
+                  <div
+                    className={
+                      showInspector ? 'grid flex-1 gap-3 lg:grid-cols-2' : 'flex flex-1 flex-col'
+                    }
+                  >
                     <textarea
                       aria-label="Extracted document output"
                       value={displayedText}

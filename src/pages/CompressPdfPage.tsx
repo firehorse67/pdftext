@@ -28,7 +28,8 @@ const PRESETS: Array<{
   {
     id: 'lossless',
     title: 'Lossless Structure Optimization',
-    subtitle: 'Rebuilds clean page trees and strips unused streams while keeping sharp selectable text.',
+    subtitle:
+      'Rebuilds clean page trees and strips unused streams while keeping sharp selectable text.',
   },
   {
     id: 'balanced',
@@ -133,11 +134,13 @@ export function CompressPdfPage() {
       steps={[
         {
           title: 'Choose PDF',
-          description: 'Open any bulky PDF locally without uploading confidential files to external servers.',
+          description:
+            'Open any bulky PDF locally without uploading confidential files to external servers.',
         },
         {
           title: 'Pick Compression Level',
-          description: 'Use Lossless to keep crisp selectable text, or Balanced / Maximum for scanned PDFs.',
+          description:
+            'Use Lossless to keep crisp selectable text, or Balanced / Maximum for scanned PDFs.',
         },
         {
           title: 'Compare & Download',

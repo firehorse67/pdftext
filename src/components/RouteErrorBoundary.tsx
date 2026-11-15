@@ -20,7 +20,10 @@ const CHUNK_LOAD_ERROR =
  * (offline before it was ever opened, or after an app rebuild) shows a message instead
  * of unmounting the whole app to a blank window.
  */
-export class RouteErrorBoundary extends Component<RouteErrorBoundaryProps, RouteErrorBoundaryState> {
+export class RouteErrorBoundary extends Component<
+  RouteErrorBoundaryProps,
+  RouteErrorBoundaryState
+> {
   state: RouteErrorBoundaryState = { error: null, resetKey: this.props.resetKey };
 
   static getDerivedStateFromError(error: Error): Partial<RouteErrorBoundaryState> {

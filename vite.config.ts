@@ -21,7 +21,9 @@ function precacheManifestPlugin(): Plugin {
     },
     generateBundle(_options, bundle) {
       assets = Object.keys(bundle)
-        .filter((file) => !file.endsWith('.html') && !file.endsWith('.map') && !file.startsWith('ocr/'))
+        .filter(
+          (file) => !file.endsWith('.html') && !file.endsWith('.map') && !file.startsWith('ocr/'),
+        )
         .map((file) => `/${file}`)
         .sort();
     },
@@ -90,7 +92,10 @@ function ocrAssetFiles(root: string): Array<{ url: string; file: string }> {
   const modules = resolve(root, 'node_modules');
   return [
     { url: '/ocr/worker.min.js', file: join(modules, 'tesseract.js/dist/worker.min.js') },
-    ...OCR_CORES.map((name) => ({ url: `/ocr/core/${name}`, file: join(modules, 'tesseract.js-core', name) })),
+    ...OCR_CORES.map((name) => ({
+      url: `/ocr/core/${name}`,
+      file: join(modules, 'tesseract.js-core', name),
+    })),
     ...OCR_LANGUAGES.map((lang) => ({
       url: `/ocr/lang/${lang}.traineddata.gz`,
       file: join(modules, `@tesseract.js-data/${lang}/4.0.0_best_int/${lang}.traineddata.gz`),
@@ -110,14 +115,22 @@ function ocrAssetsPlugin(): Plugin {
       server.middlewares.use((req, res, next) => {
         const file = files.get((req.url ?? '').split('?')[0]);
         if (!file) return next();
-        res.setHeader('Content-Type', file.endsWith('.js') ? 'text/javascript' : 'application/octet-stream');
+        res.setHeader(
+          'Content-Type',
+          file.endsWith('.js') ? 'text/javascript' : 'application/octet-stream',
+        );
         res.end(readFileSync(file));
       });
     },
     generateBundle() {
       for (const asset of ocrAssetFiles(root)) {
-        if (!existsSync(asset.file)) this.error(`Missing OCR asset ${asset.file}; run npm install.`);
-        this.emitFile({ type: 'asset', fileName: asset.url.slice(1), source: readFileSync(asset.file) });
+        if (!existsSync(asset.file))
+          this.error(`Missing OCR asset ${asset.file}; run npm install.`);
+        this.emitFile({
+          type: 'asset',
+          fileName: asset.url.slice(1),
+          source: readFileSync(asset.file),
+        });
       }
     },
   };
@@ -154,7 +167,12 @@ export default defineConfig({
           if (id.includes('/lucide-react/')) {
             return 'icons-vendor';
           }
-          if (id.includes('/pdf-lib/') || id.includes('/@pdf-lib/') || id.includes('/fflate/') || id.includes('/culori/')) {
+          if (
+            id.includes('/pdf-lib/') ||
+            id.includes('/@pdf-lib/') ||
+            id.includes('/fflate/') ||
+            id.includes('/culori/')
+          ) {
             return 'pdf-lib-vendor';
           }
           if (id.includes('/pdfjs-dist/')) {

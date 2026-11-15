@@ -36,11 +36,7 @@ function rgbArrayToHex(colorArr: PDFArray | undefined, fallback = '#aaff7f'): st
   const c0 = colorArr.get(0);
   const c1 = colorArr.get(1);
   const c2 = colorArr.get(2);
-  if (
-    !(c0 instanceof PDFNumber) ||
-    !(c1 instanceof PDFNumber) ||
-    !(c2 instanceof PDFNumber)
-  ) {
+  if (!(c0 instanceof PDFNumber) || !(c1 instanceof PDFNumber) || !(c2 instanceof PDFNumber)) {
     return fallback;
   }
   const toHexByte = (v: number) =>
@@ -82,9 +78,7 @@ function fromPdfDateString(raw: string): string {
 /**
  * Extracts standard PDF sticky note / comment annotations (`/Annots`) from every page.
  */
-export async function extractPdfNotes(
-  buffer: ArrayBuffer | Uint8Array,
-): Promise<PdfNoteItem[]> {
+export async function extractPdfNotes(buffer: ArrayBuffer | Uint8Array): Promise<PdfNoteItem[]> {
   const doc = await PDFDocument.load(toArrayBuffer(buffer), { ignoreEncryption: true });
   const pages = doc.getPages();
   const notes: PdfNoteItem[] = [];
@@ -117,7 +111,8 @@ export async function extractPdfNotes(
       const contents = decodePdfTextField(doc.context.lookup(dict.get(PDFName.of('Contents'))));
       if (!contents.trim()) continue;
 
-      const author = decodePdfTextField(doc.context.lookup(dict.get(PDFName.of('T')))) || 'Reviewer';
+      const author =
+        decodePdfTextField(doc.context.lookup(dict.get(PDFName.of('T')))) || 'Reviewer';
       const title =
         decodePdfTextField(doc.context.lookup(dict.get(PDFName.of('Subj')))) ||
         `Note on Page ${pageNumber}`;
