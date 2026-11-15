@@ -1,4 +1,5 @@
-import { PDFArray, PDFDict, PDFDocument, PDFName, StandardFonts } from 'pdf-lib';
+import { readFileSync } from 'node:fs';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, StandardFonts } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import {
   addPageNumbersToPdf,
@@ -6,6 +7,7 @@ import {
   compressPdfBuffer,
   editPdfBuffer,
   extractPdfNotes,
+  findUnsupportedPdfPasswordChars,
   formatPdfNotesDigest,
   imagesToPdfBuffer,
   inspectPdfFormFields,
@@ -26,6 +28,20 @@ const SAMPLE_1X1_PNG = Uint8Array.from(
   atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='),
   (c) => c.charCodeAt(0),
 );
+
+// Third-party fixtures encrypted by qpdf (independent of this codebase) with object streams:
+//   qpdf --object-streams=generate --allow-weak-crypto --encrypt user1 owner1 40 -- src.pdf rc4-40-objstm.pdf
+//   qpdf --object-streams=generate --allow-weak-crypto --encrypt user1 owner1 128 --use-aes=n -- src.pdf rc4-128-objstm.pdf
+// src.pdf is the sample PDF titled "Encrypted Fixture" with one bookmark ("Chapter One").
+function loadFixture(name: string): Uint8Array {
+  return new Uint8Array(readFileSync(new URL(`./fixtures/${name}`, import.meta.url)));
+}
+
+async function readEncryptP(bytes: Uint8Array): Promise<number> {
+  const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const encrypt = doc.context.lookup(doc.context.trailerInfo.Encrypt, PDFDict);
+  return encrypt.lookup(PDFName.of('P'), PDFNumber).asNumber();
+}
 
 function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
@@ -197,6 +213,95 @@ describe('pdfSuiteEngine', () => {
     expect(unlockedDoc.getPageCount()).toBe(2);
     const unlockedLayout = await extractDocumentLayout(toArrayBuffer(unlocked));
     expect(unlockedLayout.pages[0].items.length).toBeGreaterThan(0);
+  });
+
+  it.each(['rc4-40-objstm.pdf', 'rc4-128-objstm.pdf'])(
+    'unlocks third-party %s (object streams) with user or owner password, keeping document structure',
+    async (fixture) => {
+      const encrypted = loadFixture(fixture);
+      expect((await inspectPdfSecurity(encrypted)).isPdfTextLocked).toBe(true);
+      await expect(unlockPdfBuffer(encrypted, 'nope')).rejects.toThrow(/Invalid password/i);
+
+      for (const password of ['user1', 'owner1']) {
+        const unlocked = await unlockPdfBuffer(encrypted, password);
+        const doc = await PDFDocument.load(unlocked);
+        expect(doc.isEncrypted).toBe(false);
+        expect(doc.getPageCount()).toBe(2);
+        expect(doc.getTitle()).toBe('Encrypted Fixture');
+        const outlines = doc.catalog.lookup(PDFName.of('Outlines'), PDFDict);
+        const first = outlines.lookup(PDFName.of('First'), PDFDict);
+        expect(first.lookup(PDFName.of('Title'))?.toString()).toContain('Chapter One');
+        const layout = await extractDocumentLayout(toArrayBuffer(unlocked));
+        expect(layout.pages[0].items.length).toBeGreaterThan(0);
+      }
+    },
+  );
+
+  it('keeps print/copy restrictions meaningful and accessibility extraction on', async () => {
+    const sample = await generateSamplePdfBytes();
+    const locked = await protectPdfBuffer(sample, {
+      userPassword: 'open-me',
+      allowPrinting: false,
+      allowCopying: false,
+      scrubMetadata: false,
+      mode: 'lock-cover',
+    });
+    const P = await readEncryptP(locked);
+    expect(P & 4).toBe(0); // print
+    expect(P & 16).toBe(0); // copy
+    expect(P & 512).toBe(512); // extract for accessibility
+
+    // Without an owner password a random one is used, so the open password is not an owner password.
+    const lockedAgain = await protectPdfBuffer(sample, {
+      userPassword: 'open-me',
+      allowPrinting: false,
+      allowCopying: false,
+      scrubMetadata: false,
+      mode: 'lock-cover',
+    });
+    const ownerValue = async (bytes: Uint8Array) => {
+      const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+      const encrypt = doc.context.lookup(doc.context.trailerInfo.Encrypt, PDFDict);
+      return encrypt.get(PDFName.of('O'))?.toString();
+    };
+    expect(await ownerValue(locked)).not.toBe(await ownerValue(lockedAgain));
+
+    const withOwner = await protectPdfBuffer(sample, {
+      userPassword: 'open-me',
+      ownerPassword: 'boss-pass',
+      allowPrinting: false,
+      allowCopying: false,
+      scrubMetadata: false,
+      mode: 'lock-cover',
+    });
+    for (const password of ['open-me', 'boss-pass']) {
+      expect((await PDFDocument.load(await unlockPdfBuffer(withOwner, password))).getPageCount()).toBe(2);
+    }
+  });
+
+  it('encodes accented passwords as Latin-1 so PDF.js accepts them, and rejects unsupported characters', async () => {
+    const sample = await generateSamplePdfBytes();
+    const locked = await protectPdfBuffer(sample, {
+      userPassword: 'café-über',
+      allowPrinting: true,
+      allowCopying: true,
+      scrubMetadata: false,
+      mode: 'lock-cover',
+    });
+    const pdfJsDoc = await pdfjsLib.getDocument({ data: locked.slice(), password: 'café-über' }).promise;
+    expect(pdfJsDoc.numPages).toBe(2);
+    expect((await PDFDocument.load(await unlockPdfBuffer(locked, 'café-über'))).getPageCount()).toBe(2);
+
+    expect(findUnsupportedPdfPasswordChars('café')).toEqual([]);
+    expect(findUnsupportedPdfPasswordChars('密码€')).toEqual(['密', '码', '€']);
+    await expect(
+      protectPdfBuffer(sample, {
+        userPassword: 'pass密码',
+        allowPrinting: true,
+        allowCopying: true,
+        scrubMetadata: false,
+      }),
+    ).rejects.toThrow(/characters/i);
   });
 
   it('locates sensitive search terms, draws redactions, and scrubs metadata', async () => {

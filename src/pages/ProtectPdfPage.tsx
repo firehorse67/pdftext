@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { CheckCircle2, Download, Loader2, Lock, RotateCcw } from 'lucide-react';
 import { OrganizeToolShell, PdfDropzone } from '../components/OrganizeToolShell';
 import { getPdfPageCount } from '../lib/pdfOrganizeEngine';
-import { protectPdfBuffer } from '../lib/pdfSuiteEngine';
+import { findUnsupportedPdfPasswordChars, protectPdfBuffer } from '../lib/pdfSuiteEngine';
 import {
   deriveOutputFileName,
   formatBytes,
@@ -22,6 +22,7 @@ export function ProtectPdfPage() {
   const [loadedDoc, setLoadedDoc] = useState<LoadedDoc | null>(null);
   const [userPassword, setUserPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [ownerPassword, setOwnerPassword] = useState('');
   const [mode, setMode] = useState<'lock-cover' | 'metadata-shield'>('lock-cover');
   const [allowPrinting, setAllowPrinting] = useState(true);
   const [allowCopying, setAllowCopying] = useState(false);
@@ -56,6 +57,10 @@ export function ProtectPdfPage() {
     }
   };
 
+  const unsupportedChars = findUnsupportedPdfPasswordChars(
+    userPassword + (mode === 'lock-cover' ? ownerPassword : ''),
+  );
+
   const handleLoadSample = async () => {
     const bytes = await generateSamplePdfBytes();
     await loadBuffer('sample-strategic-report.pdf', bytes.buffer.slice(0) as ArrayBuffer);
@@ -71,6 +76,14 @@ export function ProtectPdfPage() {
       setError('Passwords do not match.');
       return;
     }
+    if (mode === 'lock-cover' && ownerPassword && ownerPassword === userPassword) {
+      setError('Use a different permissions password, or leave it blank.');
+      return;
+    }
+    if (unsupportedChars.length > 0) {
+      setError(`Remove unsupported password characters: ${unsupportedChars.join(' ')}`);
+      return;
+    }
 
     setError(null);
     setResultBytes(null);
@@ -78,6 +91,7 @@ export function ProtectPdfPage() {
     try {
       const protectedBytes = await protectPdfBuffer(loadedDoc.buffer, {
         userPassword,
+        ownerPassword: mode === 'lock-cover' && ownerPassword ? ownerPassword : undefined,
         allowPrinting,
         allowCopying,
         scrubMetadata,
@@ -94,7 +108,7 @@ export function ProtectPdfPage() {
   return (
     <OrganizeToolShell
       title="Protect PDF"
-      description="Lock your PDF with standard ISO 32000 128-bit password encryption compatible with Adobe Acrobat, Okular, Chrome, Firefox, and Edge."
+      description="Lock your PDF with standard PDF password encryption that Adobe Acrobat, Okular, Chrome, Firefox, and Edge all recognise."
       iconName="Lock"
       categoryLabel="Security"
       error={error}
@@ -165,7 +179,7 @@ export function ProtectPdfPage() {
                 Standard Password Encryption (Recommended)
               </div>
               <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                Encrypts every stream and string with standard ISO 32000 128-bit PDF encryption so Adobe Acrobat, Okular, Chrome, and Edge prompt for the password on open.
+                Standard 128-bit (RC4) PDF encryption, so Adobe Acrobat, Okular, Chrome, and Edge ask for the password on open. Fine for keeping casual readers out; this older format can be brute-forced, so use a long password.
               </p>
             </button>
 
@@ -192,7 +206,7 @@ export function ProtectPdfPage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-bold tracking-wider text-slate-500 uppercase">
-                  Document Password
+                  {mode === 'lock-cover' ? 'Document Password' : 'Permissions Password'}
                 </label>
                 <input
                   type="password"
@@ -222,6 +236,35 @@ export function ProtectPdfPage() {
                 />
               </div>
             </div>
+
+            {mode === 'lock-cover' && (
+              <div className="sm:w-1/2 sm:pr-2">
+                <label className="block text-xs font-bold tracking-wider text-slate-500 uppercase">
+                  Permissions Password (Optional)
+                </label>
+                <input
+                  type="password"
+                  value={ownerPassword}
+                  onChange={(e) => {
+                    setOwnerPassword(e.target.value);
+                    setResultBytes(null);
+                  }}
+                  placeholder="Leave blank to use a random one"
+                  className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand focus:outline-none"
+                />
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+                  Lets you lift the print/copy limits in Acrobat later. Must differ from the document
+                  password, or the limits won&apos;t apply. Unlock PDF works with either password.
+                </p>
+              </div>
+            )}
+
+            {unsupportedChars.length > 0 && (
+              <p className="text-xs font-medium text-red-600">
+                PDF viewers can&apos;t reliably match these password characters: {unsupportedChars.join(' ')}.
+                Use letters, numbers, spaces and common symbols (accented letters like é are fine).
+              </p>
+            )}
 
             <div className="flex flex-wrap items-center gap-5 pt-1">
               <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">

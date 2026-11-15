@@ -2,6 +2,7 @@ import {
   PDFArray,
   PDFBool,
   PDFCheckBox,
+  PDFContext,
   PDFDict,
   PDFDocument,
   PDFDropdown,
@@ -9,12 +10,16 @@ import {
   PDFName,
   PDFNumber,
   PDFObject,
+  PDFObjectStreamParser,
   PDFOptionList,
+  PDFParser,
   PDFRadioGroup,
   PDFRawStream,
   PDFRef,
   PDFString,
   PDFTextField,
+  PDFWriter,
+  PDFXRefStreamParser,
   StandardFonts,
   decodePDFRawStream,
   degrees,
@@ -1052,8 +1057,41 @@ const PDF_PASSWORD_PAD = new Uint8Array([
   0x2e, 0x2e, 0x00, 0xb6, 0xd0, 0x68, 0x3e, 0x80, 0x2f, 0x0c, 0xa9, 0xfe, 0x64, 0x53, 0x69, 0x7a,
 ]);
 
-function padPdfPassword(pwd: string): Uint8Array {
-  const encoded = new TextEncoder().encode(pwd);
+function generateRandomOwnerPassword(): string {
+  const bytes = new Uint8Array(16);
+  globalThis.crypto.getRandomValues(bytes);
+  return bytesToHex(bytes);
+}
+
+export type PdfPasswordEncoding = 'latin1' | 'utf8';
+
+function isSupportedPdfPasswordCode(code: number): boolean {
+  // Printable ASCII plus the Latin-1 range where PDFDocEncoding and ISO-8859-1 agree,
+  // so Acrobat (PDFDocEncoding) and PDF.js/Chrome/Firefox (Latin-1) derive the same key.
+  return (code >= 0x20 && code <= 0x7e) || (code >= 0xa1 && code <= 0xff && code !== 0xad);
+}
+
+/**
+ * Returns the distinct characters in a password that cannot be used with standard
+ * (RC4, revision 2–3) PDF encryption. An empty array means the password is usable.
+ */
+export function findUnsupportedPdfPasswordChars(pwd: string): string[] {
+  const bad = new Set<string>();
+  for (const ch of pwd) {
+    if (!isSupportedPdfPasswordCode(ch.codePointAt(0) ?? 0)) bad.add(ch);
+  }
+  return Array.from(bad);
+}
+
+function encodePdfPassword(pwd: string, encoding: PdfPasswordEncoding): Uint8Array {
+  if (encoding === 'utf8') return new TextEncoder().encode(pwd);
+  const out = new Uint8Array(pwd.length);
+  for (let i = 0; i < pwd.length; i++) out[i] = pwd.charCodeAt(i) & 0xff;
+  return out;
+}
+
+function padPdfPassword(pwd: string, encoding: PdfPasswordEncoding = 'latin1'): Uint8Array {
+  const encoded = encodePdfPassword(pwd, encoding);
   const out = new Uint8Array(32);
   const take = Math.min(32, encoded.length);
   out.set(encoded.subarray(0, take), 0);
@@ -1063,8 +1101,13 @@ function padPdfPassword(pwd: string): Uint8Array {
   return out;
 }
 
-function deriveOwnerRc4Key(ownerPwd: string, revision: number, keyLenBytes: number): Uint8Array {
-  let digest = md5(padPdfPassword(ownerPwd));
+function deriveOwnerRc4Key(
+  ownerPwd: string,
+  revision: number,
+  keyLenBytes: number,
+  encoding: PdfPasswordEncoding = 'latin1',
+): Uint8Array {
+  let digest = md5(padPdfPassword(ownerPwd, encoding));
   if (revision >= 3) {
     for (let i = 0; i < 50; i++) {
       digest = md5(digest.subarray(0, keyLenBytes));
@@ -1161,10 +1204,11 @@ function authenticatePdfPassword(
   revision: number,
   keyLenBytes: number,
   encryptMetadata = true,
+  encoding: PdfPasswordEncoding = 'latin1',
 ): Uint8Array | null {
   const compareLen = revision >= 3 ? 16 : 32;
   const userKey = computePdfEncryptionKeyFromPadded(
-    padPdfPassword(password),
+    padPdfPassword(password, encoding),
     O,
     P,
     fileId0,
@@ -1178,7 +1222,7 @@ function authenticatePdfPassword(
   }
 
   // ISO 32000-1 Algorithm 7: Owner password validation
-  const ownerRc4Key = deriveOwnerRc4Key(password, revision, keyLenBytes);
+  const ownerRc4Key = deriveOwnerRc4Key(password, revision, keyLenBytes, encoding);
   let acc: Uint8Array = O;
   if (revision >= 3) {
     const tempKey = new Uint8Array(ownerRc4Key.length);
@@ -1306,6 +1350,102 @@ function parseStandardEncryptParams(doc: PDFDocument): ParsedStandardEncryptPara
   return { encryptRef, v, r, keyLenBytes, p, o, u, fileId0, encryptMetadata };
 }
 
+const ENDOBJ_KEYWORD = [0x65, 0x6e, 0x64, 0x6f, 0x62, 0x6a]; // "endobj"
+
+/** The private pdf-lib 1.17 PDFParser members the object-stream hook below relies on. */
+interface PdfParserInternals {
+  context: PDFContext;
+  shouldWaitForTick: () => boolean;
+  parseIndirectObject: () => Promise<PDFRef>;
+  parseIndirectObjectHeader(): PDFRef;
+  skipWhitespaceAndComments(): void;
+  parseObject(): PDFObject;
+  matchKeyword(keyword: number[]): boolean;
+}
+
+/**
+ * Re-parses a standard-encrypted PDF with a known file key and returns an unencrypted copy that
+ * keeps the whole document (bookmarks, forms, attachments, metadata), not just its pages.
+ *
+ * pdf-lib expands object streams (/ObjStm) while it parses, before anything can decrypt them, so
+ * encrypted PDFs that use object streams (most modern files) lose most of their objects in a
+ * plain load. This parser instance's object hook mirrors pdf-lib's own
+ * PDFParser.parseIndirectObject but decrypts each object stream before expanding it. Objects
+ * stored inside an object stream are not individually encrypted, so they are skipped afterwards.
+ */
+async function decryptStandardEncryptedPdf(
+  bytes: Uint8Array,
+  params: ParsedStandardEncryptParams,
+  fileKey: Uint8Array,
+): Promise<Uint8Array> {
+  const encryptRef = params.encryptRef instanceof PDFRef ? params.encryptRef : undefined;
+  const fromObjectStreams = new Set<PDFRef>();
+  const parser = PDFParser.forBytesWithOptions(bytes);
+  const internals = parser as unknown as PdfParserInternals;
+  if (
+    typeof internals.parseIndirectObjectHeader !== 'function' ||
+    typeof internals.parseObject !== 'function' ||
+    typeof internals.shouldWaitForTick !== 'function'
+  ) {
+    throw new Error('Unsupported pdf-lib version: cannot decrypt object streams.');
+  }
+
+  internals.parseIndirectObject = async () => {
+    const ref = internals.parseIndirectObjectHeader();
+    internals.skipWhitespaceAndComments();
+    const object = internals.parseObject();
+    internals.skipWhitespaceAndComments();
+    internals.matchKeyword(ENDOBJ_KEYWORD);
+
+    const type = object instanceof PDFRawStream ? object.dict.lookup(PDFName.of('Type')) : undefined;
+    if (object instanceof PDFRawStream && type === PDFName.of('ObjStm')) {
+      const decrypted = PDFRawStream.of(
+        object.dict,
+        rc4TransformPdfObjectBytes(object.contents, ref.objectNumber, ref.generationNumber, fileKey),
+      );
+      const context = internals.context;
+      const assign = context.assign.bind(context);
+      context.assign = (innerRef: PDFRef, innerObj: PDFObject) => {
+        fromObjectStreams.add(innerRef);
+        assign(innerRef, innerObj);
+      };
+      try {
+        await PDFObjectStreamParser.forStream(decrypted, internals.shouldWaitForTick).parseIntoContext();
+      } finally {
+        delete (context as Partial<PDFContext>).assign;
+      }
+    } else if (object instanceof PDFRawStream && type === PDFName.of('XRef')) {
+      // Cross-reference streams are never encrypted.
+      PDFXRefStreamParser.forStream(object).parseIntoContext();
+    } else {
+      fromObjectStreams.delete(ref);
+      internals.context.assign(ref, object);
+    }
+    return ref;
+  };
+
+  const context = await parser.parseDocument();
+
+  for (const [ref, obj] of context.enumerateIndirectObjects()) {
+    if (ref === encryptRef || fromObjectStreams.has(ref)) continue;
+    if (
+      !params.encryptMetadata &&
+      obj instanceof PDFRawStream &&
+      obj.dict.lookup(PDFName.of('Type')) === PDFName.of('Metadata')
+    ) {
+      continue;
+    }
+    context.assign(ref, transformPdfObjectInPlace(obj, ref.objectNumber, ref.generationNumber, fileKey));
+  }
+
+  if (encryptRef) context.delete(encryptRef);
+  delete context.trailerInfo.Encrypt;
+
+  const decryptedBytes = await PDFWriter.forContext(context, Infinity).serializeToBuffer();
+  const decryptedDoc = await PDFDocument.load(decryptedBytes, { updateMetadata: false });
+  return decryptedDoc.save();
+}
+
 const LOCK_MAGIC = new Uint8Array([0x50, 0x44, 0x46, 0x54, 0x4c, 0x4b, 0x30, 0x31]); // PDFTLK01
 const LOCK_CATALOG_KEY = 'PDFTextLockV1';
 
@@ -1319,6 +1459,14 @@ export async function protectPdfBuffer(
 ): Promise<Uint8Array> {
   if (!options.userPassword.trim()) {
     throw new Error('Enter a password to protect this PDF.');
+  }
+  for (const pwd of [options.userPassword, options.ownerPassword ?? '']) {
+    const unsupported = findUnsupportedPdfPasswordChars(pwd);
+    if (unsupported.length > 0) {
+      throw new Error(
+        `Password contains characters PDF viewers can't reliably match (${unsupported.join(' ')}). Use letters, numbers, spaces and common symbols; accented Latin letters like é or ü are fine.`,
+      );
+    }
   }
 
   const rawBytes = toUint8Array(buffer);
@@ -1354,9 +1502,11 @@ export async function protectPdfBuffer(
   const cleanBytes = await cleanDoc.save({ useObjectStreams: false });
   const encDoc = await PDFDocument.load(cleanBytes, { updateMetadata: false });
 
-  let pMask = 0xfffff0c0;
+  // Reserved bits 7–8 and 13–32 set; bit 10 (extract for accessibility) is always granted
+  // so screen readers keep working even when general copying is restricted.
+  let pMask = 0xfffff0c0 | (1 << 9);
   if (options.allowPrinting) pMask |= (1 << 2) | (1 << 11);
-  if (options.allowCopying) pMask |= (1 << 4) | (1 << 9);
+  if (options.allowCopying) pMask |= 1 << 4;
   const P = pMask | 0;
 
   const fileId0 = new Uint8Array(16);
@@ -1369,8 +1519,13 @@ export async function protectPdfBuffer(
   const revision = 3;
   const keyLenBytes = 16;
   const openPassword = mode === 'lock-cover' ? options.userPassword : '';
+  // In lock-cover mode an owner password equal to the open password would grant full owner
+  // rights to anyone who can open the file, silently voiding the print/copy restrictions.
+  // When none is supplied, use a random one: the file still unlocks with the open password.
   const ownerPassword =
-    mode === 'lock-cover' ? options.ownerPassword || options.userPassword : options.userPassword;
+    mode === 'lock-cover'
+      ? options.ownerPassword || generateRandomOwnerPassword()
+      : options.userPassword;
 
   const O = computePdfOwnerValue(openPassword, ownerPassword, revision, keyLenBytes);
   const fileEncryptionKey = computePdfEncryptionKeyFromPadded(
@@ -1479,18 +1634,26 @@ export async function unlockPdfBuffer(
     const trimmedPwd = rawPwd.trim();
     const candidates = Array.from(new Set([rawPwd, trimmedPwd, '']));
     let fileKey: Uint8Array | null = null;
-    for (const candidate of candidates) {
-      fileKey = authenticatePdfPassword(
-        candidate,
-        encParams.o,
-        encParams.u,
-        encParams.p,
-        encParams.fileId0,
-        encParams.r,
-        encParams.keyLenBytes,
-        encParams.encryptMetadata,
-      );
-      if (fileKey) break;
+    findKey: for (const candidate of candidates) {
+      // Latin-1 is what the PDF spec and other viewers use for revision 2–3 passwords; UTF-8 is
+      // also tried for non-ASCII passwords so files from earlier PDFtext builds still unlock.
+      const encodings: PdfPasswordEncoding[] = /[^\x00-\x7f]/.test(candidate)
+        ? ['latin1', 'utf8']
+        : ['latin1'];
+      for (const encoding of encodings) {
+        fileKey = authenticatePdfPassword(
+          candidate,
+          encParams.o,
+          encParams.u,
+          encParams.p,
+          encParams.fileId0,
+          encParams.r,
+          encParams.keyLenBytes,
+          encParams.encryptMetadata,
+          encoding,
+        );
+        if (fileKey) break findKey;
+      }
     }
 
     if (!fileKey) {
@@ -1500,35 +1663,7 @@ export async function unlockPdfBuffer(
       throw new Error('Invalid password for protected PDF.');
     }
 
-    const encryptRefNum =
-      encParams.encryptRef instanceof PDFRef ? encParams.encryptRef.objectNumber : -1;
-    const encryptRefGen =
-      encParams.encryptRef instanceof PDFRef ? encParams.encryptRef.generationNumber : -1;
-
-    for (const [ref, obj] of doc.context.enumerateIndirectObjects()) {
-      if (ref.objectNumber === encryptRefNum && ref.generationNumber === encryptRefGen) {
-        continue;
-      }
-      const decrypted = transformPdfObjectInPlace(
-        obj,
-        ref.objectNumber,
-        ref.generationNumber,
-        fileKey,
-      );
-      doc.context.assign(ref, decrypted);
-    }
-
-    if (encParams.encryptRef instanceof PDFRef) {
-      doc.context.delete(encParams.encryptRef);
-    }
-    delete doc.context.trailerInfo.Encrypt;
-
-    const unlockedDoc = await PDFDocument.create();
-    const copied = await unlockedDoc.copyPages(doc, doc.getPageIndices());
-    for (const page of copied) {
-      unlockedDoc.addPage(page);
-    }
-    return unlockedDoc.save();
+    return decryptStandardEncryptedPdf(toUint8Array(buffer), encParams, fileKey);
   }
 
   const lockEntry = doc.catalog.get(PDFName.of(LOCK_CATALOG_KEY));
