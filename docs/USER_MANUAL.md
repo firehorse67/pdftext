@@ -202,8 +202,8 @@ Designed specifically to convert lengthy reports, agendas, manuals, and policy P
 | **Redact PDF** | `/redact-pdf` | Click-and-drag custom redaction boxes directly over rendered PDF pages and/or list confidential keywords for automatic detection. With **Flatten pages** enabled (on by default), pages are rasterized into clean image-backed pages and document metadata is scrubbed so redacted text cannot be copied from underneath. |
 | **Watermark PDF** | `/watermark-pdf` | Stamp custom text or transparent PNG logo watermarks across PDF pages with configurable opacity, rotation angle, color, and placement/tiling controls. |
 | **Remove Watermark PDF** | `/remove-watermark-pdf` | Detect and strip text-based watermarks, matching pattern phrases, and watermark/stamp PDF annotations. |
-| **Protect PDF** | `/protect-pdf` | Encrypt a PDF inside a password-verified SHA-256 stream-encrypted wrapper envelope (`Lock Cover` mode, unlockable via PDFTEXT.app's **Unlock PDF** tool) or apply metadata scrubbing & permission flags (`Metadata Shield` mode). |
-| **Unlock PDF** | `/unlock-pdf` | Decrypt password-locked PDFs created with **Protect PDF** (using the document password) or strip copy/print restrictions from PDFs you own. |
+| **Protect PDF** | `/protect-pdf` | Encrypt a PDF using the standard ISO 32000 `/Encrypt` (128-bit) Security Handler so Adobe Acrobat, Okular, Chrome, and Edge prompt for the password on open (`Standard Password Encryption`), or apply owner-only print/copy permission flags & metadata scrubbing (`Owner Permissions & Metadata Shield`). |
+| **Unlock PDF** | `/unlock-pdf` | Decrypt standard `/Encrypt` password-protected PDFs (using user or owner password), legacy `PDFTextLockV1` envelopes, or strip owner copy/print restrictions from PDFs you own. |
 
 ---
 

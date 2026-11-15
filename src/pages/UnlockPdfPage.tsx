@@ -95,22 +95,22 @@ export function UnlockPdfPage() {
   return (
     <OrganizeToolShell
       title="Unlock PDF"
-      description="Decrypt password-locked PDFs that you own or strip copy/print restrictions into a clean unrestricted PDF."
+      description="Decrypt standard password-protected PDFs (/Encrypt) or legacy PDFTEXT lock files into a clean unrestricted PDF locally."
       iconName="Unlock"
       categoryLabel="Security"
       error={error}
       steps={[
         {
           title: 'Upload Locked PDF',
-          description: 'Inspects password envelopes or owner permission restrictions locally.',
+          description: 'Inspects standard PDF encryption, owner permission restrictions, or legacy envelopes locally.',
         },
         {
           title: 'Enter Password',
-          description: 'Provide the document password if encrypted, or strip unrestricted viewer locks.',
+          description: 'Provide the user/owner password if encrypted, or strip unrestricted owner locks.',
         },
         {
           title: 'Download Clean Copy',
-          description: 'Decrypts and restores your full original multi-page PDF locally.',
+          description: 'Decrypts and restores your full original multi-page PDF without encryption.',
         },
       ]}
     >
@@ -118,7 +118,7 @@ export function UnlockPdfPage() {
         <PdfDropzone
           iconName="Unlock"
           heading="Drop a locked or restricted PDF to unlock"
-          hint="Restores encrypted PDF envelopes (with password) or strips copy/print owner flags."
+          hint="Decrypts standard password-protected PDFs (user or owner password) and removes copy/print locks."
           buttonLabel="Select PDF File"
           sampleLabel='Try Demo Locked PDF (pwd: "demo")'
           onFiles={handleFiles}
@@ -134,9 +134,9 @@ export function UnlockPdfPage() {
               <div className="text-xs text-slate-500">
                 {formatBytes(loadedDoc.fileSizeBytes)} •{' '}
                 {loadedDoc.security.isPdfTextLocked
-                  ? 'Password-encrypted lock envelope detected'
+                  ? 'Password-encrypted PDF detected'
                   : loadedDoc.security.isEncryptedOrRestricted
-                    ? 'Permission restrictions detected'
+                    ? 'Owner permission restrictions detected'
                     : 'Standard unrestricted PDF structure'}
               </div>
             </div>

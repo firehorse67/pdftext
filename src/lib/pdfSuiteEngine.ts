@@ -1,5 +1,6 @@
 import {
   PDFArray,
+  PDFBool,
   PDFCheckBox,
   PDFDict,
   PDFDocument,
@@ -7,6 +8,7 @@ import {
   PDFHexString,
   PDFName,
   PDFNumber,
+  PDFObject,
   PDFOptionList,
   PDFRadioGroup,
   PDFRawStream,
@@ -928,11 +930,388 @@ function deriveStreamXor(payload: Uint8Array, password: string, salt: Uint8Array
   return output;
 }
 
+const MD5_S = new Uint8Array([
+  7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
+  5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
+  4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
+  6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21,
+]);
+
+const MD5_K = Uint32Array.from({ length: 64 }, (_, i) =>
+  Math.floor(Math.abs(Math.sin(i + 1)) * 0x100000000),
+);
+
+function md5(data: Uint8Array): Uint8Array {
+  const bitLen = data.length * 8;
+  const paddedLen = Math.ceil((data.length + 9) / 64) * 64;
+  const padded = new Uint8Array(paddedLen);
+  padded.set(data);
+  padded[data.length] = 0x80;
+  const view = new DataView(padded.buffer);
+  view.setUint32(paddedLen - 8, bitLen >>> 0, true);
+  view.setUint32(paddedLen - 4, Math.floor(bitLen / 0x100000000) >>> 0, true);
+
+  let a0 = 0x67452301;
+  let b0 = 0xefcdab89;
+  let c0 = 0x98badcfe;
+  let d0 = 0x10325476;
+  const M = new Uint32Array(16);
+
+  for (let offset = 0; offset < paddedLen; offset += 64) {
+    for (let i = 0; i < 16; i++) {
+      M[i] = view.getUint32(offset + i * 4, true);
+    }
+    let A = a0;
+    let B = b0;
+    let C = c0;
+    let D = d0;
+
+    for (let i = 0; i < 64; i++) {
+      let F = 0;
+      let g = 0;
+      if (i < 16) {
+        F = (B & C) | (~B & D);
+        g = i;
+      } else if (i < 32) {
+        F = (D & B) | (~D & C);
+        g = (5 * i + 1) & 15;
+      } else if (i < 48) {
+        F = B ^ C ^ D;
+        g = (3 * i + 5) & 15;
+      } else {
+        F = C ^ (B | ~D);
+        g = (7 * i) & 15;
+      }
+      const sum = (A + F + MD5_K[i] + M[g]) >>> 0;
+      const shift = MD5_S[i];
+      const rot = ((sum << shift) | (sum >>> (32 - shift))) >>> 0;
+      A = D;
+      D = C;
+      C = B;
+      B = (B + rot) >>> 0;
+    }
+
+    a0 = (a0 + A) >>> 0;
+    b0 = (b0 + B) >>> 0;
+    c0 = (c0 + C) >>> 0;
+    d0 = (d0 + D) >>> 0;
+  }
+
+  const out = new Uint8Array(16);
+  const outView = new DataView(out.buffer);
+  outView.setUint32(0, a0, true);
+  outView.setUint32(4, b0, true);
+  outView.setUint32(8, c0, true);
+  outView.setUint32(12, d0, true);
+  return out;
+}
+
+function rc4(key: Uint8Array, data: Uint8Array): Uint8Array {
+  const s = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) s[i] = i;
+  let j = 0;
+  for (let i = 0; i < 256; i++) {
+    j = (j + s[i] + key[i % key.length]) & 0xff;
+    const tmp = s[i];
+    s[i] = s[j];
+    s[j] = tmp;
+  }
+  const out = new Uint8Array(data.length);
+  let x = 0;
+  let y = 0;
+  for (let n = 0; n < data.length; n++) {
+    x = (x + 1) & 0xff;
+    y = (y + s[x]) & 0xff;
+    const tmp = s[x];
+    s[x] = s[y];
+    s[y] = tmp;
+    out[n] = data[n] ^ s[(s[x] + s[y]) & 0xff];
+  }
+  return out;
+}
+
+function bytesToHex(bytes: Uint8Array): string {
+  let hex = '';
+  for (let i = 0; i < bytes.length; i++) {
+    hex += bytes[i].toString(16).padStart(2, '0');
+  }
+  return hex;
+}
+
+function equalBytePrefix(a: Uint8Array, b: Uint8Array, len: number): boolean {
+  if (a.length < len || b.length < len) return false;
+  for (let i = 0; i < len; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+// ISO 32000-1 Section 7.6.3.3 standard 32-byte password padding string
+const PDF_PASSWORD_PAD = new Uint8Array([
+  0x28, 0xbf, 0x4e, 0x5e, 0x4e, 0x75, 0x8a, 0x41, 0x64, 0x00, 0x4e, 0x56, 0xff, 0xfa, 0x01, 0x08,
+  0x2e, 0x2e, 0x00, 0xb6, 0xd0, 0x68, 0x3e, 0x80, 0x2f, 0x0c, 0xa9, 0xfe, 0x64, 0x53, 0x69, 0x7a,
+]);
+
+function padPdfPassword(pwd: string): Uint8Array {
+  const encoded = new TextEncoder().encode(pwd);
+  const out = new Uint8Array(32);
+  const take = Math.min(32, encoded.length);
+  out.set(encoded.subarray(0, take), 0);
+  if (take < 32) {
+    out.set(PDF_PASSWORD_PAD.subarray(0, 32 - take), take);
+  }
+  return out;
+}
+
+function deriveOwnerRc4Key(ownerPwd: string, revision: number, keyLenBytes: number): Uint8Array {
+  let digest = md5(padPdfPassword(ownerPwd));
+  if (revision >= 3) {
+    for (let i = 0; i < 50; i++) {
+      digest = md5(digest.subarray(0, keyLenBytes));
+    }
+  }
+  return digest.subarray(0, keyLenBytes);
+}
+
+function computePdfOwnerValue(
+  userPwd: string,
+  ownerPwd: string,
+  revision: number,
+  keyLenBytes: number,
+): Uint8Array {
+  const rc4Key = deriveOwnerRc4Key(ownerPwd || userPwd, revision, keyLenBytes);
+  let acc = rc4(rc4Key, padPdfPassword(userPwd));
+  if (revision >= 3) {
+    const tempKey = new Uint8Array(rc4Key.length);
+    for (let i = 1; i <= 19; i++) {
+      for (let k = 0; k < rc4Key.length; k++) tempKey[k] = rc4Key[k] ^ i;
+      acc = rc4(tempKey, acc);
+    }
+  }
+  return acc;
+}
+
+function computePdfEncryptionKeyFromPadded(
+  paddedUser32: Uint8Array,
+  ownerValueO: Uint8Array,
+  permissionsP: number,
+  fileId0: Uint8Array,
+  revision: number,
+  keyLenBytes: number,
+  encryptMetadata = true,
+): Uint8Array {
+  const extraLen = revision >= 4 && !encryptMetadata ? 4 : 0;
+  const input = new Uint8Array(32 + ownerValueO.length + 4 + fileId0.length + extraLen);
+  let offset = 0;
+  input.set(paddedUser32.subarray(0, 32), offset);
+  offset += 32;
+  input.set(ownerValueO, offset);
+  offset += ownerValueO.length;
+  input[offset++] = permissionsP & 0xff;
+  input[offset++] = (permissionsP >>> 8) & 0xff;
+  input[offset++] = (permissionsP >>> 16) & 0xff;
+  input[offset++] = (permissionsP >>> 24) & 0xff;
+  input.set(fileId0, offset);
+  offset += fileId0.length;
+  if (extraLen > 0) {
+    input[offset++] = 0xff;
+    input[offset++] = 0xff;
+    input[offset++] = 0xff;
+    input[offset++] = 0xff;
+  }
+
+  let digest = md5(input);
+  if (revision >= 3) {
+    for (let i = 0; i < 50; i++) {
+      digest = md5(digest.subarray(0, keyLenBytes));
+    }
+  }
+  return digest.subarray(0, keyLenBytes);
+}
+
+function computePdfUserValue(
+  encryptionKey: Uint8Array,
+  fileId0: Uint8Array,
+  revision: number,
+): Uint8Array {
+  if (revision < 3) {
+    return rc4(encryptionKey, PDF_PASSWORD_PAD);
+  }
+  const seed = new Uint8Array(PDF_PASSWORD_PAD.length + fileId0.length);
+  seed.set(PDF_PASSWORD_PAD, 0);
+  seed.set(fileId0, PDF_PASSWORD_PAD.length);
+  let acc = rc4(encryptionKey, md5(seed));
+  const tempKey = new Uint8Array(encryptionKey.length);
+  for (let i = 1; i <= 19; i++) {
+    for (let k = 0; k < encryptionKey.length; k++) tempKey[k] = encryptionKey[k] ^ i;
+    acc = rc4(tempKey, acc);
+  }
+  const out = new Uint8Array(32);
+  out.set(acc.subarray(0, 16), 0);
+  out.set(PDF_PASSWORD_PAD.subarray(0, 16), 16);
+  return out;
+}
+
+function authenticatePdfPassword(
+  password: string,
+  O: Uint8Array,
+  U: Uint8Array,
+  P: number,
+  fileId0: Uint8Array,
+  revision: number,
+  keyLenBytes: number,
+  encryptMetadata = true,
+): Uint8Array | null {
+  const compareLen = revision >= 3 ? 16 : 32;
+  const userKey = computePdfEncryptionKeyFromPadded(
+    padPdfPassword(password),
+    O,
+    P,
+    fileId0,
+    revision,
+    keyLenBytes,
+    encryptMetadata,
+  );
+  const candU = computePdfUserValue(userKey, fileId0, revision);
+  if (equalBytePrefix(candU, U, compareLen)) {
+    return userKey;
+  }
+
+  // ISO 32000-1 Algorithm 7: Owner password validation
+  const ownerRc4Key = deriveOwnerRc4Key(password, revision, keyLenBytes);
+  let acc: Uint8Array = O;
+  if (revision >= 3) {
+    const tempKey = new Uint8Array(ownerRc4Key.length);
+    for (let i = 19; i >= 1; i--) {
+      for (let k = 0; k < ownerRc4Key.length; k++) tempKey[k] = ownerRc4Key[k] ^ i;
+      acc = rc4(tempKey, acc);
+    }
+  }
+  const recoveredUserPadded = rc4(ownerRc4Key, acc);
+  if (recoveredUserPadded.length >= 32) {
+    const ownerDerivedKey = computePdfEncryptionKeyFromPadded(
+      recoveredUserPadded,
+      O,
+      P,
+      fileId0,
+      revision,
+      keyLenBytes,
+      encryptMetadata,
+    );
+    const ownerCandU = computePdfUserValue(ownerDerivedKey, fileId0, revision);
+    if (equalBytePrefix(ownerCandU, U, compareLen)) {
+      return ownerDerivedKey;
+    }
+  }
+
+  return null;
+}
+
+function rc4TransformPdfObjectBytes(
+  data: Uint8Array,
+  objNum: number,
+  genNum: number,
+  encryptionKey: Uint8Array,
+): Uint8Array {
+  const extended = new Uint8Array(encryptionKey.length + 5);
+  extended.set(encryptionKey, 0);
+  const p = encryptionKey.length;
+  extended[p] = objNum & 0xff;
+  extended[p + 1] = (objNum >>> 8) & 0xff;
+  extended[p + 2] = (objNum >>> 16) & 0xff;
+  extended[p + 3] = genNum & 0xff;
+  extended[p + 4] = (genNum >>> 8) & 0xff;
+  const objKey = md5(extended).subarray(0, Math.min(encryptionKey.length + 5, 16));
+  return rc4(objKey, data);
+}
+
+function transformPdfObjectInPlace(
+  obj: PDFObject,
+  objNum: number,
+  genNum: number,
+  encryptionKey: Uint8Array,
+): PDFObject {
+  if (obj instanceof PDFString || obj instanceof PDFHexString) {
+    return PDFHexString.of(
+      bytesToHex(rc4TransformPdfObjectBytes(obj.asBytes(), objNum, genNum, encryptionKey)),
+    );
+  }
+  if (obj instanceof PDFRawStream) {
+    transformPdfObjectInPlace(obj.dict, objNum, genNum, encryptionKey);
+    obj.contents.set(rc4TransformPdfObjectBytes(obj.contents, objNum, genNum, encryptionKey));
+    return obj;
+  }
+  if (obj instanceof PDFDict) {
+    for (const [k, v] of obj.entries()) {
+      obj.set(k, transformPdfObjectInPlace(v, objNum, genNum, encryptionKey));
+    }
+    return obj;
+  }
+  if (obj instanceof PDFArray) {
+    for (let i = 0; i < obj.size(); i++) {
+      obj.set(i, transformPdfObjectInPlace(obj.get(i), objNum, genNum, encryptionKey));
+    }
+    return obj;
+  }
+  return obj;
+}
+
+interface ParsedStandardEncryptParams {
+  encryptRef: PDFObject | undefined;
+  v: number;
+  r: number;
+  keyLenBytes: number;
+  p: number;
+  o: Uint8Array;
+  u: Uint8Array;
+  fileId0: Uint8Array;
+  encryptMetadata: boolean;
+}
+
+function parseStandardEncryptParams(doc: PDFDocument): ParsedStandardEncryptParams | null {
+  const encryptRef = doc.context.trailerInfo.Encrypt;
+  if (!encryptRef) return null;
+  const encryptDict = doc.context.lookup(encryptRef);
+  if (!(encryptDict instanceof PDFDict)) return null;
+
+  const vObj = doc.context.lookup(encryptDict.get(PDFName.of('V')));
+  const rObj = doc.context.lookup(encryptDict.get(PDFName.of('R')));
+  const lenObj = doc.context.lookup(encryptDict.get(PDFName.of('Length')));
+  const pObj = doc.context.lookup(encryptDict.get(PDFName.of('P')));
+  const oObj = doc.context.lookup(encryptDict.get(PDFName.of('O')));
+  const uObj = doc.context.lookup(encryptDict.get(PDFName.of('U')));
+  const metaObj = doc.context.lookup(encryptDict.get(PDFName.of('EncryptMetadata')));
+
+  const v = vObj instanceof PDFNumber ? vObj.asNumber() : 1;
+  const r = rObj instanceof PDFNumber ? rObj.asNumber() : 2;
+  const lenBits = lenObj instanceof PDFNumber ? lenObj.asNumber() : r === 2 ? 40 : 128;
+  const keyLenBytes = r === 2 ? 5 : Math.max(5, Math.min(16, Math.floor(lenBits / 8)));
+  const p = pObj instanceof PDFNumber ? pObj.asNumber() | 0 : -4;
+
+  const o: Uint8Array =
+    oObj instanceof PDFString || oObj instanceof PDFHexString ? oObj.asBytes() : new Uint8Array(0);
+  const u: Uint8Array =
+    uObj instanceof PDFString || uObj instanceof PDFHexString ? uObj.asBytes() : new Uint8Array(0);
+
+  let fileId0: Uint8Array = new Uint8Array(0);
+  const idObj = doc.context.lookup(doc.context.trailerInfo.ID);
+  if (idObj instanceof PDFArray && idObj.size() > 0) {
+    const firstId = doc.context.lookup(idObj.get(0));
+    if (firstId instanceof PDFString || firstId instanceof PDFHexString) {
+      fileId0 = firstId.asBytes();
+    }
+  }
+
+  const encryptMetadata = !(metaObj instanceof PDFBool && !metaObj.asBoolean());
+  return { encryptRef, v, r, keyLenBytes, p, o, u, fileId0, encryptMetadata };
+}
+
 const LOCK_MAGIC = new Uint8Array([0x50, 0x44, 0x46, 0x54, 0x4c, 0x4b, 0x30, 0x31]); // PDFTLK01
 const LOCK_CATALOG_KEY = 'PDFTextLockV1';
 
 /**
- * Protects a PDF with password-verified encryption (`lock-cover`) or metadata/permission shielding.
+ * Protects a PDF with standard ISO 32000 `/Encrypt` 128-bit password encryption
+ * (`lock-cover` requires the password to open; `metadata-shield` applies owner permissions & metadata scrubbing).
  */
 export async function protectPdfBuffer(
   buffer: ArrayBuffer | Uint8Array,
@@ -946,119 +1325,124 @@ export async function protectPdfBuffer(
   const srcDoc = await PDFDocument.load(rawBytes, { ignoreEncryption: true });
   const mode = options.mode ?? 'lock-cover';
 
+  const cleanDoc = await PDFDocument.create();
+  const copied = await cleanDoc.copyPages(srcDoc, srcDoc.getPageIndices());
+  for (const page of copied) cleanDoc.addPage(page);
+
+  if (options.scrubMetadata) {
+    clearPdfMetadata(cleanDoc);
+  } else {
+    try {
+      const title = srcDoc.getTitle();
+      if (title) cleanDoc.setTitle(title);
+      const author = srcDoc.getAuthor();
+      if (author) cleanDoc.setAuthor(author);
+      const subject = srcDoc.getSubject();
+      if (subject) cleanDoc.setSubject(subject);
+    } catch {
+      // Ignore unreadable source metadata
+    }
+  }
+
   if (mode === 'metadata-shield') {
-    const cleanDoc = await PDFDocument.create();
-    const copied = await cleanDoc.copyPages(srcDoc, srcDoc.getPageIndices());
-    for (const p of copied) cleanDoc.addPage(p);
-    if (options.scrubMetadata) clearPdfMetadata(cleanDoc);
     cleanDoc.setKeywords([
       `pdftext-shield:print=${options.allowPrinting ? 'yes' : 'no'}`,
       `pdftext-shield:copy=${options.allowCopying ? 'yes' : 'no'}`,
     ]);
-    return cleanDoc.save();
   }
 
-  const normalizedInputBytes = await (async () => {
-    if (!options.scrubMetadata) return rawBytes;
-    const strippedDoc = await PDFDocument.create();
-    const copied = await strippedDoc.copyPages(srcDoc, srcDoc.getPageIndices());
-    for (const p of copied) strippedDoc.addPage(p);
-    clearPdfMetadata(strippedDoc);
-    return strippedDoc.save();
-  })();
+  const cleanBytes = await cleanDoc.save({ useObjectStreams: false });
+  const encDoc = await PDFDocument.load(cleanBytes, { updateMetadata: false });
 
-  const salt = new Uint8Array(16);
+  let pMask = 0xfffff0c0;
+  if (options.allowPrinting) pMask |= (1 << 2) | (1 << 11);
+  if (options.allowCopying) pMask |= (1 << 4) | (1 << 9);
+  const P = pMask | 0;
+
+  const fileId0 = new Uint8Array(16);
   if (typeof globalThis.crypto !== 'undefined' && typeof globalThis.crypto.getRandomValues === 'function') {
-    globalThis.crypto.getRandomValues(salt);
+    globalThis.crypto.getRandomValues(fileId0);
   } else {
-    for (let i = 0; i < salt.length; i++) salt[i] = (i * 37 + rawBytes.length) & 0xff;
+    for (let i = 0; i < fileId0.length; i++) fileId0[i] = (i * 37 + rawBytes.length) & 0xff;
   }
 
-  const pwdHash = sha256(
-    new Uint8Array([...salt, ...new TextEncoder().encode(options.userPassword)]),
+  const revision = 3;
+  const keyLenBytes = 16;
+  const openPassword = mode === 'lock-cover' ? options.userPassword : '';
+  const ownerPassword =
+    mode === 'lock-cover' ? options.ownerPassword || options.userPassword : options.userPassword;
+
+  const O = computePdfOwnerValue(openPassword, ownerPassword, revision, keyLenBytes);
+  const fileEncryptionKey = computePdfEncryptionKeyFromPadded(
+    padPdfPassword(openPassword),
+    O,
+    P,
+    fileId0,
+    revision,
+    keyLenBytes,
+    true,
   );
-  const encryptedPayload = deriveStreamXor(normalizedInputBytes, options.userPassword, salt);
+  const U = computePdfUserValue(fileEncryptionKey, fileId0, revision);
 
-  const envelope = new Uint8Array(
-    LOCK_MAGIC.length + salt.length + pwdHash.length + encryptedPayload.length,
-  );
-  let cursor = 0;
-  envelope.set(LOCK_MAGIC, cursor);
-  cursor += LOCK_MAGIC.length;
-  envelope.set(salt, cursor);
-  cursor += salt.length;
-  envelope.set(pwdHash, cursor);
-  cursor += pwdHash.length;
-  envelope.set(encryptedPayload, cursor);
+  for (const [ref, obj] of encDoc.context.enumerateIndirectObjects()) {
+    const transformed = transformPdfObjectInPlace(
+      obj,
+      ref.objectNumber,
+      ref.generationNumber,
+      fileEncryptionKey,
+    );
+    encDoc.context.assign(ref, transformed);
+  }
 
-  const wrapper = await PDFDocument.create();
-  const titleFont = await wrapper.embedFont(StandardFonts.HelveticaBold);
-  const bodyFont = await wrapper.embedFont(StandardFonts.Helvetica);
-  const coverPage = wrapper.addPage([612, 792]);
-
-  coverPage.drawRectangle({
-    x: 48,
-    y: 480,
-    width: 516,
-    height: 220,
-    borderWidth: 1.5,
-    borderColor: rgb(0, 0.74, 0),
-    color: rgb(0.95, 0.99, 0.95),
+  const encryptDict = encDoc.context.obj({
+    Filter: PDFName.of('Standard'),
+    V: 2,
+    R: revision,
+    Length: 128,
+    P,
+    O: PDFHexString.of(bytesToHex(O)),
+    U: PDFHexString.of(bytesToHex(U)),
   });
-  coverPage.drawText('Protected PDF Document', {
-    x: 84,
-    y: 642,
-    size: 24,
-    font: titleFont,
-    color: rgb(0.06, 0.1, 0.16),
-  });
-  coverPage.drawText(
-    `Original Pages: ${srcDoc.getPageCount()} | Permissions: Print=${
-      options.allowPrinting ? 'Allowed' : 'Restricted'
-    }, Copy=${options.allowCopying ? 'Allowed' : 'Restricted'}`,
-    {
-      x: 84,
-      y: 604,
-      size: 11,
-      font: bodyFont,
-      color: rgb(0.28, 0.35, 0.43),
-    },
-  );
-  coverPage.drawText(
-    'This PDF content is encrypted inside a password-locked envelope.',
-    {
-      x: 84,
-      y: 562,
-      size: 12,
-      font: bodyFont,
-      color: rgb(0.12, 0.16, 0.23),
-    },
-  );
-  coverPage.drawText(
-    'Open the Unlock PDF tool in PDFtext.app and enter the document password to restore.',
-    {
-      x: 84,
-      y: 540,
-      size: 11,
-      font: bodyFont,
-      color: rgb(0.28, 0.35, 0.43),
-    },
-  );
+  const encryptRef = encDoc.context.register(encryptDict);
+  const idHex = PDFHexString.of(bytesToHex(fileId0));
+  encDoc.context.trailerInfo.Encrypt = encryptRef;
+  encDoc.context.trailerInfo.ID = encDoc.context.obj([idHex, idHex]);
 
-  const stream = wrapper.context.flateStream(envelope);
-  const streamRef = wrapper.context.register(stream);
-  wrapper.catalog.set(PDFName.of(LOCK_CATALOG_KEY), streamRef);
-
-  return wrapper.save();
+  return encDoc.save({ useObjectStreams: false, updateFieldAppearances: false });
 }
 
 /**
- * Inspects whether a PDF uses a PDFtext encrypted lock envelope or standard permissions.
+ * Inspects whether a PDF uses standard PDF `/Encrypt` encryption, a legacy `PDFTextLockV1` envelope, or shield permissions.
  */
 export async function inspectPdfSecurity(
   buffer: ArrayBuffer | Uint8Array,
 ): Promise<PdfSecurityInfo> {
-  const doc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+  const doc = await PDFDocument.load(buffer, { ignoreEncryption: true, updateMetadata: false });
+  const encParams = parseStandardEncryptParams(doc);
+
+  if (encParams) {
+    let requiresOpenPassword = true;
+    if (encParams.v <= 3 && encParams.o.length >= 32 && encParams.u.length >= 16) {
+      const emptyKey = authenticatePdfPassword(
+        '',
+        encParams.o,
+        encParams.u,
+        encParams.p,
+        encParams.fileId0,
+        encParams.r,
+        encParams.keyLenBytes,
+        encParams.encryptMetadata,
+      );
+      requiresOpenPassword = !emptyKey;
+    }
+    return {
+      isPdfTextLocked: requiresOpenPassword,
+      isEncryptedOrRestricted: true,
+      allowPrinting: (encParams.p & 4) !== 0,
+      allowCopying: (encParams.p & 16) !== 0,
+    };
+  }
+
   const lockEntry = doc.catalog.get(PDFName.of(LOCK_CATALOG_KEY));
   const isPdfTextLocked = Boolean(lockEntry);
   const keywords = doc.getKeywords() ?? '';
@@ -1071,13 +1455,82 @@ export async function inspectPdfSecurity(
 }
 
 /**
- * Unlocks a password-locked PDF (`PDFTextLockV1`) or rebuilds an unrestricted copy of a restricted PDF.
+ * Unlocks a standard `/Encrypt` password-protected PDF, legacy `PDFTextLockV1` envelope,
+ * or owner-restricted PDF into a clean unencrypted PDF.
  */
 export async function unlockPdfBuffer(
   buffer: ArrayBuffer | Uint8Array,
   password?: string,
 ): Promise<Uint8Array> {
-  const doc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+  const doc = await PDFDocument.load(buffer, { ignoreEncryption: true, updateMetadata: false });
+  const encParams = parseStandardEncryptParams(doc);
+
+  if (encParams) {
+    if (encParams.v > 3) {
+      throw new Error(
+        `This PDF uses AES/PDF 2.0 encryption (V=${encParams.v}). Standard RC4 (40–128 bit) PDFs and PDFTextLockV1 files are supported.`,
+      );
+    }
+    if (encParams.o.length < 32 || encParams.u.length < 16) {
+      throw new Error('Encrypted PDF security dictionary is incomplete or corrupted.');
+    }
+
+    const rawPwd = password ?? '';
+    const trimmedPwd = rawPwd.trim();
+    const candidates = Array.from(new Set([rawPwd, trimmedPwd, '']));
+    let fileKey: Uint8Array | null = null;
+    for (const candidate of candidates) {
+      fileKey = authenticatePdfPassword(
+        candidate,
+        encParams.o,
+        encParams.u,
+        encParams.p,
+        encParams.fileId0,
+        encParams.r,
+        encParams.keyLenBytes,
+        encParams.encryptMetadata,
+      );
+      if (fileKey) break;
+    }
+
+    if (!fileKey) {
+      if (!trimmedPwd) {
+        throw new Error('This PDF requires a password to unlock.');
+      }
+      throw new Error('Invalid password for protected PDF.');
+    }
+
+    const encryptRefNum =
+      encParams.encryptRef instanceof PDFRef ? encParams.encryptRef.objectNumber : -1;
+    const encryptRefGen =
+      encParams.encryptRef instanceof PDFRef ? encParams.encryptRef.generationNumber : -1;
+
+    for (const [ref, obj] of doc.context.enumerateIndirectObjects()) {
+      if (ref.objectNumber === encryptRefNum && ref.generationNumber === encryptRefGen) {
+        continue;
+      }
+      const decrypted = transformPdfObjectInPlace(
+        obj,
+        ref.objectNumber,
+        ref.generationNumber,
+        fileKey,
+      );
+      doc.context.assign(ref, decrypted);
+    }
+
+    if (encParams.encryptRef instanceof PDFRef) {
+      doc.context.delete(encParams.encryptRef);
+    }
+    delete doc.context.trailerInfo.Encrypt;
+
+    const unlockedDoc = await PDFDocument.create();
+    const copied = await unlockedDoc.copyPages(doc, doc.getPageIndices());
+    for (const page of copied) {
+      unlockedDoc.addPage(page);
+    }
+    return unlockedDoc.save();
+  }
+
   const lockEntry = doc.catalog.get(PDFName.of(LOCK_CATALOG_KEY));
 
   if (lockEntry) {

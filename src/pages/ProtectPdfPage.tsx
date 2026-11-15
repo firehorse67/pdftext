@@ -94,7 +94,7 @@ export function ProtectPdfPage() {
   return (
     <OrganizeToolShell
       title="Protect PDF"
-      description="Lock your PDF with a SHA-256 stream-encrypted password envelope or apply metadata & permission shielding locally."
+      description="Lock your PDF with standard ISO 32000 128-bit password encryption compatible with Adobe Acrobat, Okular, Chrome, Firefox, and Edge."
       iconName="Lock"
       categoryLabel="Security"
       error={error}
@@ -104,12 +104,12 @@ export function ProtectPdfPage() {
           description: 'Open any confidential PDF directly in browser memory — zero cloud uploads.',
         },
         {
-          title: 'Set Password & Mode',
-          description: 'Encrypt document contents inside a locked PDF envelope or scrub document metadata.',
+          title: 'Set Password & Permissions',
+          description: 'Encrypt document objects with standard /Encrypt password protection or restrict printing and copying.',
         },
         {
           title: 'Download Protected PDF',
-          description: 'Save your protected PDF and unlock it anytime with Unlock PDF using your password.',
+          description: 'Prompts for your password in any standard PDF viewer and unlocks cleanly in Unlock PDF.',
         },
       ]}
     >
@@ -162,10 +162,10 @@ export function ProtectPdfPage() {
               }`}
             >
               <div className="text-sm font-bold text-slate-900">
-                Encrypted Password Lock (Recommended)
+                Standard Password Encryption (Recommended)
               </div>
               <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                Encrypts the full original PDF with your password inside a locked wrapper PDF. Pages cannot be viewed until unlocked with the password.
+                Encrypts every stream and string with standard ISO 32000 128-bit PDF encryption so Adobe Acrobat, Okular, Chrome, and Edge prompt for the password on open.
               </p>
             </button>
 
@@ -181,9 +181,9 @@ export function ProtectPdfPage() {
                   : 'border-slate-200 bg-white hover:border-slate-300'
               }`}
             >
-              <div className="text-sm font-bold text-slate-900">Metadata & Permission Shield</div>
+              <div className="text-sm font-bold text-slate-900">Owner Permissions &amp; Metadata Shield</div>
               <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                Keeps PDF directly readable while scrubbing author/creator metadata and embedding explicit print/copy restriction flags.
+                Opens directly without a user prompt while encrypting streams under your owner password to enforce print/copy permission flags and scrub metadata.
               </p>
             </button>
           </div>

@@ -135,7 +135,7 @@ npm run build    # Type-check with TypeScript and build dist/
 
 - **Local Processing**: All PDF bytes remain inside browser memory (`ArrayBuffer`). Even the local Node/Vite server only delivers static assets.
 - **Redact PDF**: Keep **Flatten pages** enabled (on by default) for sensitive redactions — this rasterizes every page cleanly and scrubs document metadata so underlying redacted text streams cannot be copied.
-- **Protect & Unlock PDF**: Uses a client-side SHA-256 stream-encrypted envelope (`PDFTextLockV1`) stored inside a wrapper PDF cover page rather than legacy Acrobat RC4/AES PDF encryption, so protected files are unlocked using PDFTEXT.app's **Unlock PDF** tool with your password.
+- **Protect & Unlock PDF**: Encrypts PDFs using the standard ISO 32000 `/Encrypt` Security Handler (128-bit RC4) so protected documents trigger the native password prompt in Adobe Acrobat, Okular, Chrome, Firefox, Edge, and other standard PDF viewers. **Unlock PDF** decrypts both standard RC4 `/Encrypt` PDFs (via user or owner password) and legacy `PDFTextLockV1` files.
 
 ---
 

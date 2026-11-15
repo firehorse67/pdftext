@@ -18,6 +18,7 @@ import {
   unlockPdfBuffer,
 } from '../pdfSuiteEngine';
 import { extractDocumentLayout, formatExtractedLayout } from '../pdfToTextEngine';
+import { pdfjsLib } from '../pdfWorker';
 import { generateSamplePdfBytes } from '../samplePdfGenerator';
 
 // Minimal valid 1x1 RGBA PNG buffer for signature / images-to-PDF tests.
@@ -153,7 +154,7 @@ describe('pdfSuiteEngine', () => {
     expect(page2Text).toContain('Signed by Jane Doe');
   });
 
-  it('encrypts a PDF in lock-cover mode, rejects wrong passwords, and restores original pages on unlock', async () => {
+  it('encrypts a PDF with standard /Encrypt security, verifies with pdfjs-dist, rejects wrong passwords, and restores pages on unlock', async () => {
     const sample = await generateSamplePdfBytes();
     const locked = await protectPdfBuffer(sample, {
       userPassword: 'top-secret-password',
@@ -165,14 +166,37 @@ describe('pdfSuiteEngine', () => {
 
     const security = await inspectPdfSecurity(locked);
     expect(security.isPdfTextLocked).toBe(true);
-    expect((await PDFDocument.load(locked)).getPageCount()).toBe(1);
+    expect(security.isEncryptedOrRestricted).toBe(true);
+    expect(security.allowPrinting).toBe(true);
+    expect(security.allowCopying).toBe(false);
+
+    // Standard pdf-lib load without ignoreEncryption throws EncryptedPDFError
+    await expect(PDFDocument.load(locked)).rejects.toThrow(/encrypted/i);
+
+    // Independent verification via PDF.js standard security handler
+    await expect(pdfjsLib.getDocument({ data: locked.slice() }).promise).rejects.toThrow();
+    const pdfJsDoc = await pdfjsLib.getDocument({
+      data: locked.slice(),
+      password: 'top-secret-password',
+    }).promise;
+    expect(pdfJsDoc.numPages).toBe(2);
+    const page1 = await pdfJsDoc.getPage(1);
+    const page1Content = await page1.getTextContent();
+    const page1Str = page1Content.items
+      .map((item) => ('str' in item ? item.str : ''))
+      .join(' ');
+    expect(page1Str.length).toBeGreaterThan(10);
 
     await expect(unlockPdfBuffer(locked, 'wrong-password')).rejects.toThrow(
       /Invalid password/i,
     );
 
     const unlocked = await unlockPdfBuffer(locked, 'top-secret-password');
-    expect((await PDFDocument.load(unlocked)).getPageCount()).toBe(2);
+    const unlockedDoc = await PDFDocument.load(unlocked);
+    expect(unlockedDoc.isEncrypted).toBe(false);
+    expect(unlockedDoc.getPageCount()).toBe(2);
+    const unlockedLayout = await extractDocumentLayout(toArrayBuffer(unlocked));
+    expect(unlockedLayout.pages[0].items.length).toBeGreaterThan(0);
   });
 
   it('locates sensitive search terms, draws redactions, and scrubs metadata', async () => {
