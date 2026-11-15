@@ -134,6 +134,7 @@ export function PageNumbersPdfPage() {
       iconName="Hash"
       categoryLabel="Organize"
       error={error}
+      sourcePdfs={[loadedDoc?.buffer]}
       steps={[
         {
           title: 'Upload PDF',

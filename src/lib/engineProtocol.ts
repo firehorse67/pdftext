@@ -31,6 +31,7 @@ export const SUITE_FUNCTIONS = [
   'editPdfBuffer',
   'extractPdfNotes',
   'savePdfWithNotes',
+  'inspectDigitalSignatures',
 ] as const;
 
 export const TEXT_FUNCTIONS = ['extractDocumentLayout'] as const;

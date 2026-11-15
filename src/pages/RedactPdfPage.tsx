@@ -222,6 +222,7 @@ export function RedactPdfPage() {
       iconName="ShieldAlert"
       categoryLabel="Security"
       error={error}
+      sourcePdfs={[loadedDoc?.buffer]}
       steps={[
         {
           title: 'Upload Document',

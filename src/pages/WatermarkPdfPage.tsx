@@ -114,6 +114,7 @@ export function WatermarkPdfPage() {
       iconName="Stamp"
       categoryLabel="Security"
       error={error}
+      sourcePdfs={[loadedDoc?.buffer]}
       steps={[
         {
           title: 'Upload PDF',

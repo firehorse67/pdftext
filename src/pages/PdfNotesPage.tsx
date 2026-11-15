@@ -406,6 +406,7 @@ export function PdfNotesPage() {
       iconName="MessageSquareText"
       categoryLabel="Organize"
       error={error}
+      sourcePdfs={[loadedDoc?.buffer]}
       steps={[
         {
           title: 'Open Any PDF',

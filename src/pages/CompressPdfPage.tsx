@@ -129,6 +129,7 @@ export function CompressPdfPage() {
       iconName="Minimize2"
       categoryLabel="Optimize"
       error={error}
+      sourcePdfs={[loadedDoc?.buffer]}
       steps={[
         {
           title: 'Choose PDF',

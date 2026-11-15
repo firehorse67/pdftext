@@ -139,6 +139,7 @@ export function RemoveWatermarkPdfPage() {
       iconName="Eraser"
       categoryLabel="Security"
       error={error}
+      sourcePdfs={[loadedDoc?.buffer]}
       steps={[
         {
           title: 'Scan PDF',

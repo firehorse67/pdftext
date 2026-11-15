@@ -187,6 +187,7 @@ export function RearrangePdfPage() {
       description="Drag and drop PDF pages to reorder, rotate, duplicate, or remove pages inside your browser."
       iconName="ArrowUpDown"
       error={error}
+      sourcePdfs={[loadedDoc?.buffer]}
       steps={[
         {
           title: 'Open Your PDF',

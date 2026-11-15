@@ -137,6 +137,7 @@ export function RotatePdfPage() {
       description="Rotate upside-down or sideways PDF pages permanently. Adjust individual pages or the whole document at once."
       iconName="RotateCw"
       error={error}
+      sourcePdfs={[loadedDoc?.buffer]}
       steps={[
         {
           title: 'Select or Drop a PDF',

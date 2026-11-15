@@ -146,6 +146,7 @@ export function SplitPdfPage() {
       description="Extract specific page ranges or save every page as an individual PDF inside your browser."
       iconName="Scissors"
       error={error}
+      sourcePdfs={[loadedDoc?.buffer]}
       steps={[
         {
           title: 'Upload Your PDF',

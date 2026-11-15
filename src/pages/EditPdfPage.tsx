@@ -525,6 +525,7 @@ export function EditPdfPage() {
       iconName="SquarePen"
       categoryLabel="Organize"
       error={error}
+      sourcePdfs={[loadedDoc?.buffer]}
       steps={[
         {
           title: 'Open PDF & Inspect Pages',

@@ -11,4 +11,5 @@ export * from './suite/pageNumbers';
 export * from './suite/redact';
 export * from './suite/security';
 export * from './suite/sign';
+export * from './suite/signatures';
 export * from './suite/watermark';

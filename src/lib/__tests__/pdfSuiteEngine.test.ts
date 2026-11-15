@@ -17,6 +17,7 @@ import {
   editPdfBuffer,
   extractPdfNotes,
   findUnsupportedPdfPasswordChars,
+  inspectDigitalSignatures,
   formatPdfNotesDigest,
   imagesToPdfBuffer,
   inspectPdfFormFields,
@@ -393,6 +394,50 @@ describe('pdfSuiteEngine', () => {
         encryption: 'rc4-128',
       }),
     ).rejects.toThrow(/characters/i);
+  });
+
+  it('unlocks a legacy PDFTextLockV1 file and re-protects it with standard AES-256', async () => {
+    // Made by the original PDFtext Protect tool (password "legacy-pass").
+    const legacy = loadFixture('legacy-pdftextlock-v1.pdf');
+    const security = await inspectPdfSecurity(legacy);
+    expect(security.isLegacyEnvelope).toBe(true);
+    expect(security.isPdfTextLocked).toBe(true);
+    await expect(unlockPdfBuffer(legacy, 'wrong')).rejects.toThrow(/Invalid password/i);
+
+    const unlocked = await unlockPdfBuffer(legacy, 'legacy-pass');
+    expect((await PDFDocument.load(unlocked)).getPageCount()).toBe(2);
+
+    const upgraded = await protectPdfBuffer(unlocked, {
+      userPassword: 'legacy-pass',
+      allowPrinting: true,
+      allowCopying: false,
+      scrubMetadata: false,
+    });
+    const upgradedSecurity = await inspectPdfSecurity(upgraded);
+    expect(upgradedSecurity.encryptionLabel).toBe('AES-256');
+    expect(upgradedSecurity.isLegacyEnvelope).toBeFalsy();
+    const pdfJsDoc = await pdfjsLib.getDocument({ data: upgraded.slice(), password: 'legacy-pass' }).promise;
+    expect(pdfJsDoc.numPages).toBe(2);
+  });
+
+  it('detects digitally signed and certified PDFs', async () => {
+    const plain = await generateSamplePdfBytes();
+    expect(await inspectDigitalSignatures(plain)).toEqual({ signatureCount: 0, isCertified: false });
+
+    const doc = await PDFDocument.load(plain);
+    const ctx = doc.context;
+    const sigValue = ctx.register(ctx.obj({ Type: 'Sig', Filter: 'Adobe.PPKLite', SubFilter: 'adbe.pkcs7.detached' }));
+    // A signed field nested under a parent that carries /FT, plus an unsigned one.
+    const signedKid = ctx.register(ctx.obj({ T: PDFString.of('kid'), V: sigValue }));
+    const parent = ctx.register(ctx.obj({ FT: 'Sig', T: PDFString.of('parent'), Kids: [signedKid] }));
+    const unsigned = ctx.register(ctx.obj({ FT: 'Sig', T: PDFString.of('empty') }));
+    doc.catalog.set(PDFName.of('AcroForm'), ctx.obj({ Fields: [parent, unsigned], SigFlags: 3 }));
+    expect(await inspectDigitalSignatures(await doc.save())).toEqual({ signatureCount: 1, isCertified: false });
+
+    doc.catalog.set(PDFName.of('Perms'), ctx.obj({ DocMDP: sigValue }));
+    expect(await inspectDigitalSignatures(await doc.save())).toEqual({ signatureCount: 1, isCertified: true });
+
+    expect(await inspectDigitalSignatures(new Uint8Array([1, 2, 3]))).toEqual({ signatureCount: 0, isCertified: false });
   });
 
   it('locates sensitive search terms, draws redactions, and scrubs metadata', async () => {

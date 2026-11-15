@@ -124,5 +124,6 @@ export const inspectPdfFormFields = bind('inspectPdfFormFields');
 export const editPdfBuffer = bind('editPdfBuffer');
 export const extractPdfNotes = bind('extractPdfNotes');
 export const savePdfWithNotes = bind('savePdfWithNotes');
+export const inspectDigitalSignatures = bind('inspectDigitalSignatures');
 
 export const extractDocumentLayout = bind('extractDocumentLayout');

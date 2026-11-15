@@ -115,6 +115,7 @@ export function ProtectPdfPage() {
       iconName="Lock"
       categoryLabel="Security"
       error={error}
+      sourcePdfs={[loadedDoc?.buffer]}
       steps={[
         {
           title: 'Choose PDF',

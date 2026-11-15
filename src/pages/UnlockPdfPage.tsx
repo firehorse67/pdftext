@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { CheckCircle2, Download, KeyRound, Loader2, RotateCcw, Unlock } from 'lucide-react';
+import { CheckCircle2, Download, KeyRound, Loader2, Lock, RotateCcw, ShieldCheck, Unlock } from 'lucide-react';
 import { OrganizeToolShell, PdfDropzone } from '../components/OrganizeToolShell';
 import { getPdfPageCount, inspectPdfSecurity, protectPdfBuffer, unlockPdfBuffer } from '../lib/engineClient';
 import { type PdfSecurityInfo } from '../lib/pdfSuiteEngine';
@@ -27,6 +27,7 @@ export function UnlockPdfPage() {
     pageCount: number;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isUpgrading, setIsUpgrading] = useState(false);
 
   const loadBuffer = useCallback(async (fileName: string, buffer: ArrayBuffer) => {
     setError(null);
@@ -87,6 +88,29 @@ export function UnlockPdfPage() {
     }
   };
 
+  // Re-protect an unlocked legacy PDFTextLockV1 file with standard AES-256 and the same password,
+  // so any PDF viewer can open it.
+  const handleUpgradeLegacy = async () => {
+    if (!loadedDoc || !unlockedInfo) return;
+    setError(null);
+    setIsUpgrading(true);
+    try {
+      const upgraded = await protectPdfBuffer(unlockedInfo.bytes, {
+        userPassword: password.trim(),
+        allowPrinting: loadedDoc.security.allowPrinting,
+        allowCopying: loadedDoc.security.allowCopying,
+        scrubMetadata: false,
+        mode: 'lock-cover',
+        encryption: 'aes-256',
+      });
+      triggerBlobDownload(upgraded, deriveOutputFileName(loadedDoc.fileName, 'aes256'));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not re-protect this PDF.');
+    } finally {
+      setIsUpgrading(false);
+    }
+  };
+
   return (
     <OrganizeToolShell
       title="Unlock PDF"
@@ -94,6 +118,7 @@ export function UnlockPdfPage() {
       iconName="Unlock"
       categoryLabel="Security"
       error={error}
+      sourcePdfs={[loadedDoc?.buffer]}
       steps={[
         {
           title: 'Upload Locked PDF',
@@ -221,6 +246,31 @@ export function UnlockPdfPage() {
               >
                 <Download className="h-4 w-4" />
                 Download Unlocked PDF
+              </button>
+            </div>
+          )}
+
+          {unlockedInfo && loadedDoc.security.isLegacyEnvelope && password.trim() && (
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-amber-200 bg-amber-50 p-5">
+              <div className="max-w-xl">
+                <div className="flex items-center gap-2 text-sm font-bold text-amber-900">
+                  <ShieldCheck className="h-4 w-4" />
+                  <span>Upgrade this file to standard encryption</span>
+                </div>
+                <p className="mt-1 text-xs text-amber-900">
+                  It uses PDFtext&apos;s old lock format, which only this app can open. Save a copy protected
+                  with standard AES-256 and the same password, so Acrobat, Chrome, Okular and other viewers
+                  can open it.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={isUpgrading}
+                onClick={() => void handleUpgradeLegacy()}
+                className="inline-flex items-center gap-2 rounded-xl border border-amber-300 bg-white px-4 py-2.5 text-sm font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-60"
+              >
+                {isUpgrading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
+                Download AES-256 Copy
               </button>
             </div>
           )}

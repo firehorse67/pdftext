@@ -33,6 +33,8 @@ export interface PdfSecurityInfo {
   allowCopying: boolean;
   /** e.g. "AES-256" or "RC4 128-bit", for standard-encrypted PDFs. */
   encryptionLabel?: string;
+  /** PDFtext's old proprietary lock format, which only this app can open. */
+  isLegacyEnvelope?: boolean;
 }
 
 const SHA256_K = new Uint32Array([
@@ -234,6 +236,7 @@ export async function inspectPdfSecurity(
   const keywords = doc.getKeywords() ?? '';
   return {
     isPdfTextLocked,
+    isLegacyEnvelope: isPdfTextLocked,
     isEncryptedOrRestricted: isPdfTextLocked || doc.isEncrypted || keywords.includes('pdftext-shield:'),
     allowPrinting: !keywords.includes('print=no'),
     allowCopying: !keywords.includes('copy=no'),

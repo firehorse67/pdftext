@@ -161,6 +161,7 @@ export function MergePdfPage() {
       description="Combine multiple PDF files into one ordered document in seconds—processed 100% locally in your browser."
       iconName="Layers"
       error={error}
+      sourcePdfs={items.map((item) => item.buffer)}
       steps={[
         {
           title: 'Select or Drop PDFs',

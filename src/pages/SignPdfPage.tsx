@@ -282,6 +282,7 @@ export function SignPdfPage() {
       iconName="PenTool"
       categoryLabel="Security"
       error={error}
+      sourcePdfs={[loadedDoc?.buffer]}
       steps={[
         {
           title: 'Upload Contract or PDF',
