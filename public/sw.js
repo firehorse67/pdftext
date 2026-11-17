@@ -9,6 +9,7 @@ const MATCH_OPTIONS = { ignoreVary: true };
 const APP_SHELL = [
   '/',
   '/index.html',
+  '/pdf-notes.html',
   '/manifest.webmanifest',
   '/manifest-viewer.webmanifest',
   '/favicon.svg',
@@ -55,7 +56,8 @@ self.addEventListener('fetch', (event) => {
 
   if (!isSameOrigin) return;
 
-  // Navigation requests fall back to cached /index.html so client-side routes work offline.
+  // Navigation requests fall back to the cached page so client-side routes work offline
+  // (pdf-notes.html carries the PDF Viewer manifest).
   if (event.request.mode === 'navigate') {
     event.respondWith(
       fetch(event.request)
@@ -64,7 +66,12 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_VERSION).then((cache) => cache.put(event.request, clone));
           return response;
         })
-        .catch(() => caches.match('/index.html', MATCH_OPTIONS)),
+        .catch(() =>
+          caches.match(
+            url.pathname.startsWith('/pdf-notes') ? '/pdf-notes.html' : '/index.html',
+            MATCH_OPTIONS,
+          ),
+        ),
     );
     return;
   }

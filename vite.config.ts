@@ -155,6 +155,44 @@ function lazyAssetsPlugin(): Plugin {
   };
 }
 
+/**
+ * Writes dist/pdf-notes.html: index.html with the PDF Viewer manifest, icons and title written
+ * into the markup, which the server returns for /pdf-notes. Chrome reads the manifest link
+ * when it installs an app, and swapping it in JavaScript (the inline script in index.html,
+ * kept for the dev server) loses the race on Windows, so PDF Viewer got installed with
+ * PDFtext's name and icon. The inline script is unchanged, so its CSP hash still matches.
+ */
+function viewerPagePlugin(): Plugin {
+  let outDir = 'dist';
+  const swaps: Array<[string, string]> = [
+    ['href="/manifest.webmanifest"', 'href="/manifest-viewer.webmanifest"'],
+    [
+      'rel="icon" type="image/svg+xml" href="/favicon.svg"',
+      'rel="icon" type="image/svg+xml" href="/icon-viewer.svg"',
+    ],
+    [
+      'rel="apple-touch-icon" href="/icon-192.png"',
+      'rel="apple-touch-icon" href="/icon-viewer-192.png"',
+    ],
+  ];
+  return {
+    name: 'pdftext-viewer-page',
+    apply: 'build',
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+    },
+    closeBundle() {
+      let html = readFileSync(join(outDir, 'index.html'), 'utf8');
+      for (const [from, to] of swaps) {
+        if (!html.includes(from)) throw new Error(`index.html no longer contains ${from}`);
+        html = html.replace(from, to);
+      }
+      html = html.replace(/<title>[^<]*<\/title>/, '<title>PDF Viewer</title>');
+      writeFileSync(join(outDir, 'pdf-notes.html'), html);
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
     react(),
@@ -162,6 +200,7 @@ export default defineConfig({
     lazyAssetsPlugin(),
     contentSecurityPolicyPlugin(),
     precacheManifestPlugin(),
+    viewerPagePlugin(),
   ],
   optimizeDeps: {
     exclude: ['pdfjs-dist'],

@@ -81,43 +81,44 @@ Read the complete step-by-step guide in the **[User Manual (`docs/USER_MANUAL.md
 
 ### Windows 10 / 11
 
-1. **Install Prerequisites:**
-   - Install **Node.js LTS** from [nodejs.org](https://nodejs.org/).
-   - Install **Git for Windows** from [git-scm.com](https://git-scm.com/) (or download & extract the repository ZIP).
-
-2. **Clone, install dependencies, and build (PowerShell):**
+1. **Install prerequisites** (PowerShell):
 
    ```powershell
-   git clone https://github.com/firehorse67/pdftext.git
-   cd pdftext
-   npm install
-   npm run build
+   winget install Git.Git OpenJS.NodeJS.LTS
    ```
 
-3. **Run the local preview server:**
+   Then open a new PowerShell window. Chrome or Edge is also needed.
+
+2. **Clone, install dependencies and build:**
 
    ```powershell
-   npm run preview -- --host 127.0.0.1 --port 4173
+   git clone https://github.com/firehorse67/pdftext.git PDFtext
+   cd PDFtext
+   npm.cmd install
+   npm.cmd run build
    ```
 
-4. **Install as a Standalone Windows Desktop Web App:**
-   - Open `http://127.0.0.1:4173` in **Microsoft Edge** or **Google Chrome**.
-   - Click the **Install** icon in the address bar (Chrome) or **Menu (`...`) -> Apps -> Install this site as an app** (Edge) to pin PDFTEXT.app to your Start Menu or Desktop.
+   (`npm.cmd` works even when PowerShell's execution policy blocks `npm`. Alternatively run
+   `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and use `npm`.)
 
-5. **Optional — One-Click Windows Launcher (`pdftext-launch.bat`):**
+3. **Run the setup script:**
 
-   Save the following snippet as `pdftext-launch.bat` inside the project folder:
-
-   ```bat
-   @echo off
-   cd /d "%~dp0"
-   powershell -NoProfile -Command "if (-not (Test-NetConnection -ComputerName 127.0.0.1 -Port 4173 -InformationLevel Quiet)) { Start-Process -WindowStyle Hidden -FilePath 'cmd.exe' -ArgumentList '/c npm run preview -- --host 127.0.0.1 --port 4173' ; Start-Sleep -Seconds 2 }"
-   if exist "%ProgramFiles%\Google\Chrome\Application\chrome.exe" (
-     start "" "%ProgramFiles%\Google\Chrome\Application\chrome.exe" --app=http://127.0.0.1:4173
-   ) else (
-     start "" msedge --app=http://127.0.0.1:4173
-   )
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts\install-windows.ps1
    ```
+
+   It adds a Startup entry that runs the local server (`127.0.0.1:4173`) hidden at login and
+   starts it now. It then opens **PDF Viewer** (at `localhost:4173/pdf-notes`) and **PDF Tools**
+   (at `127.0.0.1:4173`) in Chrome/Edge: click the **Install** icon in the address bar in each.
+   The two hosts are deliberate: as separate origins they install as separate apps. That creates the Start menu entries, and the
+   script adds desktop shortcuts once it sees them. Finally it opens **Settings → Default apps**,
+   where you can choose **PDF Viewer** for `.pdf` files. Use `-NoAutostart` to skip the
+   Startup entry. Re-running the script is safe; it skips apps that are already installed.
+
+4. **Updating:** run **Update PDFtext** from the Start menu (added by the setup script), or
+   `powershell -ExecutionPolicy Bypass -File scripts\install-windows.ps1 -Update`. It stops the
+   server, pulls the latest code, installs dependencies exactly as locked (`npm ci`), rebuilds,
+   and restarts the server. Then reopen the apps.
 
 ---
 
