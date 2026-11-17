@@ -8,8 +8,11 @@
      and starts it now.
   2. Adds an "Update PDFtext" Start menu shortcut (runs this script with -Update).
   3. Opens PDF Viewer, then PDF Tools, in Chrome (or Edge), if not yet installed, so you can
-     install each as an app with the Install icon in the address bar. PDF Viewer must come
-     first (its scope sits inside PDF Tools'). Installing creates the Start menu entries.
+     install each as an app with the Install icon in the address bar. PDF Viewer is opened
+     from http://localhost:4173 and PDF Tools from http://127.0.0.1:4173: as separate origins
+     they are separate apps (otherwise PDF Tools' scope "/" swallows the Viewer's "/pdf-notes"
+     and Chrome offers "Open in PDFtext" instead of installing it). Installing creates the
+     Start menu entries.
   4. Adds desktop shortcuts for both apps.
 
   Update (-Update): stops the server, pulls the latest code, reinstalls dependencies exactly
@@ -37,6 +40,9 @@ $AppDir = Split-Path -Parent $PSScriptRoot
 $ScriptPath = Join-Path $PSScriptRoot 'install-windows.ps1'
 $Port = 4173
 $BaseUrl = "http://127.0.0.1:$Port"
+# PDF Viewer is installed from a different origin (same server) so its scope doesn't sit
+# inside PDFtext's. Its notes are stored in the PDF itself, so nothing depends on the origin.
+$ViewerBaseUrl = "http://localhost:$Port"
 $AppNames = @('PDFtext', 'PDF Viewer') # names from public/manifest*.webmanifest
 $DataDir = Join-Path $env:LOCALAPPDATA 'PDFtext'
 $Launcher = Join-Path $DataDir 'start-server.vbs'
@@ -238,23 +244,14 @@ $link.Description = 'Pull the latest PDFtext, rebuild it and restart its server'
 $link.Save()
 Write-Host "Update shortcut: $updateLink"
 
-# 3–4. Install the apps, PDF Viewer FIRST: PDFtext's scope ("/") contains PDF Viewer's
-# ("/pdf-notes"), so once PDFtext is installed, Chrome offers "Open in PDFtext" on the Viewer
-# page instead of installing PDF Viewer. Then add desktop shortcuts.
+# 3–4. Install the apps, then add desktop shortcuts.
 $desktop = [Environment]::GetFolderPath('Desktop')
 $pending = New-Object System.Collections.ArrayList
 foreach ($name in @('PDF Viewer', 'PDFtext')) {
   if (-not (Find-AppShortcut $name)) { [void]$pending.Add($name) }
 }
 
-if ($pending -contains 'PDF Viewer' -and $pending -notcontains 'PDFtext') {
-  Write-Host ''
-  Write-Host 'PDFtext is installed but PDF Viewer is not. Chrome will probably offer "Open in PDFtext" on the' -ForegroundColor Yellow
-  Write-Host 'Viewer page instead of installing it. If so: in the PDFtext app window, open the menu (three dots)' -ForegroundColor Yellow
-  Write-Host '> Uninstall PDFtext, then run this script again. It installs PDF Viewer first, then PDFtext.' -ForegroundColor Yellow
-}
-
-$appUrls = @{ 'PDF Viewer' = "$BaseUrl/pdf-notes"; 'PDFtext' = "$BaseUrl/" }
+$appUrls = @{ 'PDF Viewer' = "$ViewerBaseUrl/pdf-notes"; 'PDFtext' = "$BaseUrl/" }
 foreach ($name in @($pending)) {
   Write-Host ''
   Write-Host "Opening $name in your browser: click the Install icon at the right of the address bar" -ForegroundColor Cyan

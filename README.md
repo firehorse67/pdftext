@@ -108,8 +108,9 @@ Read the complete step-by-step guide in the **[User Manual (`docs/USER_MANUAL.md
    ```
 
    It adds a Startup entry that runs the local server (`127.0.0.1:4173`) hidden at login and
-   starts it now. It then opens **PDF Tools** and **PDF Viewer** in Chrome/Edge: click the
-   **Install** icon in the address bar in each. That creates the Start menu entries, and the
+   starts it now. It then opens **PDF Viewer** (at `localhost:4173/pdf-notes`) and **PDF Tools**
+   (at `127.0.0.1:4173`) in Chrome/Edge: click the **Install** icon in the address bar in each.
+   The two hosts are deliberate: as separate origins they install as separate apps. That creates the Start menu entries, and the
    script adds desktop shortcuts once it sees them. Finally it opens **Settings → Default apps**,
    where you can choose **PDF Viewer** for `.pdf` files. Use `-NoAutostart` to skip the
    Startup entry. Re-running the script is safe; it skips apps that are already installed.
