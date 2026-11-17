@@ -7,10 +7,10 @@
   1. Adds a Startup entry that runs the local server (http://127.0.0.1:4173) hidden at login,
      and starts it now.
   2. Adds an "Update PDFtext" Start menu shortcut (runs this script with -Update).
-  3. Opens PDF Tools and PDF Viewer in Chrome (or Edge), if not yet installed, so you can
-     install each as an app with the Install icon in the address bar. Installing creates the
-     Start menu entries.
-  4. Waits for those installs and adds desktop shortcuts for both apps.
+  3. Opens PDF Viewer, then PDF Tools, in Chrome (or Edge), if not yet installed, so you can
+     install each as an app with the Install icon in the address bar. PDF Viewer must come
+     first (its scope sits inside PDF Tools'). Installing creates the Start menu entries.
+  4. Adds desktop shortcuts for both apps.
 
   Update (-Update): stops the server, pulls the latest code, reinstalls dependencies exactly
   as locked (npm ci), rebuilds, and starts the server again.
@@ -238,48 +238,55 @@ $link.Description = 'Pull the latest PDFtext, rebuild it and restart its server'
 $link.Save()
 Write-Host "Update shortcut: $updateLink"
 
-# 3. Open the apps that aren't installed yet
+# 3–4. Install the apps, PDF Viewer FIRST: PDFtext's scope ("/") contains PDF Viewer's
+# ("/pdf-notes"), so once PDFtext is installed, Chrome offers "Open in PDFtext" on the Viewer
+# page instead of installing PDF Viewer. Then add desktop shortcuts.
+$desktop = [Environment]::GetFolderPath('Desktop')
 $pending = New-Object System.Collections.ArrayList
-foreach ($name in $AppNames) {
+foreach ($name in @('PDF Viewer', 'PDFtext')) {
   if (-not (Find-AppShortcut $name)) { [void]$pending.Add($name) }
 }
-if ($pending.Count -gt 0) {
+
+if ($pending -contains 'PDF Viewer' -and $pending -notcontains 'PDFtext') {
   Write-Host ''
-  Write-Host ("Opening {0} in your browser." -f ($pending -join ' and ')) -ForegroundColor Cyan
-  Write-Host 'In EACH tab, click the Install icon at the right of the address bar (or menu > Cast, save and share > Install page as app), then Install.'
-  if ($pending -contains 'PDFtext') {
-    Start-Process -FilePath $browser -ArgumentList "$BaseUrl/"
-    Start-Sleep -Seconds 2
-  }
-  if ($pending -contains 'PDF Viewer') { Start-Process -FilePath $browser -ArgumentList "$BaseUrl/pdf-notes" }
-  Write-Host ''
-  Write-Host 'Waiting for the installs (up to 10 minutes; press Ctrl+C to stop waiting)...'
+  Write-Host 'PDFtext is installed but PDF Viewer is not. Chrome will probably offer "Open in PDFtext" on the' -ForegroundColor Yellow
+  Write-Host 'Viewer page instead of installing it. If so: in the PDFtext app window, open the menu (three dots)' -ForegroundColor Yellow
+  Write-Host '> Uninstall PDFtext, then run this script again. It installs PDF Viewer first, then PDFtext.' -ForegroundColor Yellow
 }
 
-# 4. Desktop shortcuts for installed apps
-$desktop = [Environment]::GetFolderPath('Desktop')
-$remaining = New-Object System.Collections.ArrayList
-$AppNames | ForEach-Object { [void]$remaining.Add($_) }
-$deadline = (Get-Date).AddMinutes(10)
-while ($remaining.Count -gt 0 -and (Get-Date) -lt $deadline) {
-  foreach ($name in @($remaining)) {
-    $startMenuLink = Find-AppShortcut $name
-    if ($startMenuLink) {
-      $desktopLink = Join-Path $desktop "$name.lnk"
-      if (-not (Test-Path $desktopLink)) {
-        Copy-Item -Path $startMenuLink.FullName -Destination $desktopLink
-        Write-Host "'$name': installed; desktop shortcut added." -ForegroundColor Green
-      } else {
-        Write-Host "'$name': installed; desktop shortcut present." -ForegroundColor Green
-      }
-      [void]$remaining.Remove($name)
-    }
+$appUrls = @{ 'PDF Viewer' = "$BaseUrl/pdf-notes"; 'PDFtext' = "$BaseUrl/" }
+foreach ($name in @($pending)) {
+  Write-Host ''
+  Write-Host "Opening $name in your browser: click the Install icon at the right of the address bar" -ForegroundColor Cyan
+  Write-Host '(or menu > Cast, save and share > Install page as app), then Install.'
+  Start-Process -FilePath $browser -ArgumentList $appUrls[$name]
+  Write-Host "Waiting for $name to be installed (up to 10 minutes; Ctrl+C to stop)..."
+  $deadline = (Get-Date).AddMinutes(10)
+  while (-not (Find-AppShortcut $name) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
+  if (-not (Find-AppShortcut $name)) {
+    Write-Host "$name wasn't installed. Run this script again when you're ready." -ForegroundColor Yellow
+    break
   }
-  if ($remaining.Count -gt 0) { Start-Sleep -Seconds 2 }
+}
+
+$remaining = New-Object System.Collections.ArrayList
+foreach ($name in $AppNames) {
+  $startMenuLink = Find-AppShortcut $name
+  if (-not $startMenuLink) {
+    [void]$remaining.Add($name)
+    continue
+  }
+  $desktopLink = Join-Path $desktop "$name.lnk"
+  if (-not (Test-Path $desktopLink)) {
+    Copy-Item -Path $startMenuLink.FullName -Destination $desktopLink
+    Write-Host "'$name': installed; desktop shortcut added." -ForegroundColor Green
+  } else {
+    Write-Host "'$name': installed; desktop shortcut present." -ForegroundColor Green
+  }
 }
 if ($remaining.Count -gt 0) {
   Write-Host ''
-  Write-Host ("Not installed yet: {0}. Install from the browser, then run this script again to add the desktop shortcuts." -f ($remaining -join ', ')) -ForegroundColor Yellow
+  Write-Host ("Not installed yet: {0}. Run this script again to finish." -f ($remaining -join ', ')) -ForegroundColor Yellow
 }
 
 # 5. Default PDF app (only when PDF Viewer was just installed)
