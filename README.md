@@ -112,9 +112,12 @@ Read the complete step-by-step guide in the **[User Manual (`docs/USER_MANUAL.md
    **Install** icon in the address bar in each. That creates the Start menu entries, and the
    script adds desktop shortcuts once it sees them. Finally it opens **Settings → Default apps**,
    where you can choose **PDF Viewer** for `.pdf` files. Use `-NoAutostart` to skip the
-   Startup entry.
+   Startup entry. Re-running the script is safe; it skips apps that are already installed.
 
-4. **Updating:** `git pull`, `npm.cmd install`, `npm.cmd run build`, then reopen the apps.
+4. **Updating:** run **Update PDFtext** from the Start menu (added by the setup script), or
+   `powershell -ExecutionPolicy Bypass -File scripts\install-windows.ps1 -Update`. It stops the
+   server, pulls the latest code, installs dependencies exactly as locked (`npm ci`), rebuilds,
+   and restarts the server. Then reopen the apps.
 
 ---
 
