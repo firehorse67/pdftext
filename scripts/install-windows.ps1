@@ -251,6 +251,15 @@ foreach ($name in @('PDF Viewer', 'PDFtext')) {
   if (-not (Find-AppShortcut $name)) { [void]$pending.Add($name) }
 }
 
+# Older builds let Chrome install PDF Viewer under PDFtext's name ("PDFtext (1)").
+$misnamed = Find-AppShortcut 'PDFtext (1)'
+if ($misnamed -and $pending -contains 'PDF Viewer') {
+  Write-Host ''
+  Write-Host 'Found "PDFtext (1)": that is PDF Viewer installed under the wrong name. Remove it first:' -ForegroundColor Yellow
+  Write-Host 'open chrome://apps, right-click "PDFtext" with the Viewer icon > Remove from Chrome.' -ForegroundColor Yellow
+  Read-Host 'Press Enter when it is removed'
+}
+
 $appUrls = @{ 'PDF Viewer' = "$ViewerBaseUrl/pdf-notes"; 'PDFtext' = "$BaseUrl/" }
 foreach ($name in @($pending)) {
   Write-Host ''
