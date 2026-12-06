@@ -10,6 +10,7 @@ import {
   StandardFonts,
   rgb,
 } from '@cantoo/pdf-lib';
+import { drawInDisplaySpace, getDisplaySpace, rectFromPage, rectToPage } from './displaySpace';
 import { parseHexColor, toArrayBuffer } from './shared';
 
 export interface PdfNoteItem {
@@ -23,6 +24,11 @@ export interface PdfNoteItem {
   colorHex: string;
   createdAt: string;
   isExistingPdfAnnot?: boolean;
+  /**
+   * Set for comments that belong to other markup, e.g. 'Highlight' or 'FreeText'. These are
+   * shown but read-only: saving leaves the original annotation as it is.
+   */
+  markupType?: string;
 }
 
 export interface SavePdfNotesOptions {
@@ -86,7 +92,7 @@ export async function extractPdfNotes(buffer: ArrayBuffer | Uint8Array): Promise
   for (let i = 0; i < pages.length; i++) {
     const page = pages[i];
     const pageNumber = i + 1;
-    const { width: pageW, height: pageH } = page.getSize();
+    const { width: pageW, height: pageH, toPage } = getDisplaySpace(page);
     const annotsEntry = page.node.get(PDFName.of('Annots'));
     if (!annotsEntry) continue;
 
@@ -127,11 +133,10 @@ export async function extractPdfNotes(buffer: ArrayBuffer | Uint8Array): Promise
       const rectObj = doc.context.lookup(dict.get(PDFName.of('Rect')));
       if (rectObj instanceof PDFArray && rectObj.size() >= 4) {
         const vals = [0, 1, 2, 3].map((idx) => {
-          const item = rectObj.get(idx);
+          const item = rectObj.lookup(idx);
           return item instanceof PDFNumber ? item.asNumber() : 0;
         });
-        const minX = Math.min(vals[0], vals[2]);
-        const maxY = Math.max(vals[1], vals[3]);
+        const [minX, , , maxY] = rectFromPage([vals[0], vals[1], vals[2], vals[3]], toPage);
         xPt = Math.max(0, Math.min(Math.max(0, pageW - 20), minX));
         yFromTopPt = Math.max(0, Math.min(Math.max(0, pageH - 20), pageH - maxY));
       }
@@ -150,6 +155,7 @@ export async function extractPdfNotes(buffer: ArrayBuffer | Uint8Array): Promise
         colorHex,
         createdAt,
         isExistingPdfAnnot: true,
+        ...(subtypeStr === '/Text' ? {} : { markupType: subtypeStr.slice(1) }),
       });
     }
   }
@@ -181,23 +187,34 @@ export async function savePdfWithNotes(
   for (let i = 0; i < pages.length; i++) {
     const page = pages[i];
     const pageNumber = i + 1;
-    const { width: pageW, height: pageH } = page.getSize();
+    const { width: pageW, height: pageH, toPage } = getDisplaySpace(page);
 
     const nextAnnots = doc.context.obj([]);
     const existingAnnotsEntry = page.node.get(PDFName.of('Annots'));
     if (existingAnnotsEntry) {
       const resolved = doc.context.lookup(existingAnnotsEntry);
       if (resolved instanceof PDFArray) {
-        for (let j = 0; j < resolved.size(); j++) {
-          const item = resolved.get(j);
-          const dict = doc.context.lookup(item);
-          if (options.replaceExistingNotes !== false && dict instanceof PDFDict) {
-            const subtype = dict.get(PDFName.of('Subtype'));
-            const subtypeStr = subtype instanceof PDFName ? subtype.asString() : '';
-            if (subtypeStr === '/Text' || subtypeStr === '/Popup') {
-              continue;
+        const existing = Array.from({ length: resolved.size() }, (_, j) => ({
+          item: resolved.get(j),
+          dict: resolved.lookup(j),
+        }));
+        // Sticky notes are rewritten below from `options.notes`; everything else is kept,
+        // including highlights with comments and their popups.
+        const replaced = new Set<unknown>();
+        if (options.replaceExistingNotes !== false) {
+          for (const { dict } of existing) {
+            if (
+              dict instanceof PDFDict &&
+              dict.lookup(PDFName.of('Subtype')) === PDFName.of('Text') &&
+              decodePdfTextField(dict.lookup(PDFName.of('Contents'))).trim()
+            ) {
+              replaced.add(dict);
             }
           }
+        }
+        for (const { item, dict } of existing) {
+          if (replaced.has(dict)) continue;
+          if (dict instanceof PDFDict && replaced.has(dict.lookup(PDFName.of('Parent')))) continue;
           nextAnnots.push(item);
         }
       }
@@ -211,96 +228,103 @@ export async function savePdfWithNotes(
       const x2 = x1 + 22;
       const y1 = y2 - 22;
       const { r, g, b } = parseHexColor(note.colorHex || '#aaff7f');
-      const pdfDate = toPdfDateString(note.createdAt);
 
-      const borderR = Math.max(0, r * 0.55);
-      const borderG = Math.max(0, g * 0.55);
-      const borderB = Math.max(0, b * 0.55);
-      const apContent = [
-        'q',
-        '1 w',
-        '1 J',
-        '1 j',
-        `${r.toFixed(3)} ${g.toFixed(3)} ${b.toFixed(3)} rg`,
-        `${borderR.toFixed(3)} ${borderG.toFixed(3)} ${borderB.toFixed(3)} RG`,
-        '2 6 18 14 re',
-        'B',
-        '6 6 m',
-        '5 2 l',
-        '10 6 l',
-        'B',
-        '0.22 0.26 0.22 RG',
-        '1.15 w',
-        '5.5 16 m 16.5 16 l S',
-        '5.5 13 m 16.5 13 l S',
-        '5.5 10 m 13 10 l S',
-        'Q',
-      ].join('\n');
-      const apStream = doc.context.flateStream(apContent, {
-        Type: 'XObject',
-        Subtype: 'Form',
-        FormType: 1,
-        BBox: [0, 0, 22, 22],
-        Resources: doc.context.obj({}),
-      });
-      const apStreamRef = doc.context.register(apStream);
+      if (!note.markupType) {
+        const pdfDate = toPdfDateString(note.createdAt);
 
-      const annotDict = doc.context.obj({
-        Type: PDFName.of('Annot'),
-        Subtype: PDFName.of('Text'),
-        P: page.ref,
-        Rect: [x1, y1, x2, y2],
-        Contents: PDFHexString.fromText(note.contents),
-        T: PDFHexString.fromText(note.author || 'Reader'),
-        Subj: PDFHexString.fromText(note.title || `Note #${noteIndex}`),
-        Name: PDFName.of('Comment'),
-        C: [r, g, b],
-        CA: 0.95,
-        F: 4,
-        Open: false,
-        CreationDate: PDFString.of(pdfDate),
-        M: PDFString.of(pdfDate),
-        NM: PDFString.of(note.id),
-        AP: doc.context.obj({ N: apStreamRef }),
-      });
+        const borderR = Math.max(0, r * 0.55);
+        const borderG = Math.max(0, g * 0.55);
+        const borderB = Math.max(0, b * 0.55);
+        const apContent = [
+          'q',
+          '1 w',
+          '1 J',
+          '1 j',
+          `${r.toFixed(3)} ${g.toFixed(3)} ${b.toFixed(3)} rg`,
+          `${borderR.toFixed(3)} ${borderG.toFixed(3)} ${borderB.toFixed(3)} RG`,
+          '2 6 18 14 re',
+          'B',
+          '6 6 m',
+          '5 2 l',
+          '10 6 l',
+          'B',
+          '0.22 0.26 0.22 RG',
+          '1.15 w',
+          '5.5 16 m 16.5 16 l S',
+          '5.5 13 m 16.5 13 l S',
+          '5.5 10 m 13 10 l S',
+          'Q',
+        ].join('\n');
+        const apStream = doc.context.flateStream(apContent, {
+          Type: 'XObject',
+          Subtype: 'Form',
+          FormType: 1,
+          BBox: [0, 0, 22, 22],
+          // Keeps the icon upright on rotated pages.
+          Matrix: [...toPage.slice(0, 4), 0, 0],
+          Resources: doc.context.obj({}),
+        });
+        const apStreamRef = doc.context.register(apStream);
 
-      const annotRef = doc.context.register(annotDict);
-      const popX1 = Math.min(Math.max(12, x2 + 6), Math.max(12, pageW - 190));
-      const popY2 = Math.max(90, y2);
-      const popupDict = doc.context.obj({
-        Type: PDFName.of('Annot'),
-        Subtype: PDFName.of('Popup'),
-        Parent: annotRef,
-        Rect: [popX1, popY2 - 80, Math.min(pageW - 6, popX1 + 180), popY2],
-        Open: false,
-        F: 28,
-      });
-      const popupRef = doc.context.register(popupDict);
-      annotDict.set(PDFName.of('Popup'), popupRef);
+        const annotDict = doc.context.obj({
+          Type: PDFName.of('Annot'),
+          Subtype: PDFName.of('Text'),
+          P: page.ref,
+          Rect: rectToPage([x1, y1, x2, y2], toPage),
+          Contents: PDFHexString.fromText(note.contents),
+          T: PDFHexString.fromText(note.author || 'Reader'),
+          Subj: PDFHexString.fromText(note.title || `Note #${noteIndex}`),
+          Name: PDFName.of('Comment'),
+          C: [r, g, b],
+          CA: 0.95,
+          F: 4,
+          Open: false,
+          CreationDate: PDFString.of(pdfDate),
+          M: PDFString.of(pdfDate),
+          NM: PDFHexString.fromText(note.id),
+          AP: doc.context.obj({ N: apStreamRef }),
+        });
 
-      nextAnnots.push(annotRef);
-      nextAnnots.push(popupRef);
+        const annotRef = doc.context.register(annotDict);
+        const popX1 = Math.min(Math.max(12, x2 + 6), Math.max(12, pageW - 190));
+        const popY2 = Math.max(90, y2);
+        const popupDict = doc.context.obj({
+          Type: PDFName.of('Annot'),
+          Subtype: PDFName.of('Popup'),
+          Parent: annotRef,
+          Rect: rectToPage([popX1, popY2 - 80, Math.min(pageW - 6, popX1 + 180), popY2], toPage),
+          Open: false,
+          F: 28,
+        });
+        const popupRef = doc.context.register(popupDict);
+        annotDict.set(PDFName.of('Popup'), popupRef);
+
+        nextAnnots.push(annotRef);
+        nextAnnots.push(popupRef);
+      }
 
       if (options.burnVisiblePinBadges) {
         const label = String(noteIndex);
         const isLight = r * 0.299 + g * 0.587 + b * 0.114 > 0.6;
         const ink = isLight ? rgb(0.12, 0.16, 0.12) : rgb(1, 1, 1);
-        page.drawRectangle({
-          x: x1,
-          y: y1 + 3,
-          width: 16,
-          height: 16,
-          color: rgb(r, g, b),
-          borderColor: ink,
-          borderWidth: 1,
-        });
-        const labelW = helveticaBold.widthOfTextAtSize(label, 9);
-        page.drawText(label, {
-          x: x1 + (16 - labelW) / 2,
-          y: y1 + 7.5,
-          size: 9,
-          font: helveticaBold,
-          color: ink,
+        await drawInDisplaySpace(page, () => {
+          page.drawRectangle({
+            x: x1,
+            y: y1 + 3,
+            width: 16,
+            height: 16,
+            color: rgb(r, g, b),
+            borderColor: ink,
+            borderWidth: 1,
+          });
+          const labelW = helveticaBold.widthOfTextAtSize(label, 9);
+          page.drawText(label, {
+            x: x1 + (16 - labelW) / 2,
+            y: y1 + 7.5,
+            size: 9,
+            font: helveticaBold,
+            color: ink,
+          });
         });
       }
     }

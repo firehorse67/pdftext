@@ -87,6 +87,7 @@ function contentSecurityPolicyPlugin(): Plugin {
 // - /ocr/: Tesseract's worker, WebAssembly cores and language data (~19 MB).
 // - /pdfjs/: pdf.js WebAssembly decoders (JPEG 2000, JBIG2, colour profiles), CJK character
 //   maps, standard fonts and ICC profiles (~4 MB).
+// - /fonts/: Chinese/Japanese and Korean fonts for text added to PDFs (~6 MB).
 const OCR_LANGUAGES = ['eng', 'fra', 'deu', 'spa'];
 const OCR_CORES = [
   'tesseract-core-relaxedsimd-lstm.wasm.js',
@@ -94,7 +95,7 @@ const OCR_CORES = [
   'tesseract-core-lstm.wasm.js',
 ];
 const PDFJS_DATA_DIRS = ['wasm', 'cmaps', 'standard_fonts', 'iccs'];
-const LAZY_ASSET_PREFIXES = ['ocr/', 'pdfjs/'];
+const LAZY_ASSET_PREFIXES = ['ocr/', 'pdfjs/', 'fonts/'];
 
 function lazyAssetFiles(root: string): Array<{ url: string; file: string }> {
   const modules = resolve(root, 'node_modules');
@@ -117,6 +118,14 @@ function lazyAssetFiles(root: string): Array<{ url: string; file: string }> {
       file: join(modules, `@tesseract.js-data/${lang}/4.0.0_best_int/${lang}.traineddata.gz`),
     })),
     ...pdfjsData,
+    {
+      url: '/fonts/DroidSansFallbackFull.ttf',
+      file: resolve(root, 'assets/fonts/DroidSansFallbackFull.ttf'),
+    },
+    {
+      url: '/fonts/NanumGothic.ttf',
+      file: join(modules, '@expo-google-fonts/nanum-gothic/400Regular/NanumGothic_400Regular.ttf'),
+    },
   ];
 }
 

@@ -180,8 +180,8 @@ Designed specifically to convert lengthy reports, agendas, manuals, and policy P
 
 | Tool | Route | What It Does |
 | :--- | :--- | :--- |
-| **PDF Viewer & Notes** | `/pdf-notes` | Standalone PDF reader & sticky-note annotator (Scroll or Single-page modes, thumbnail rail, zoom, document text search, collapsible note sidebar). Reads and writes ISO 32000 `/Subtype /Text` `/Annots` comments readable in Okular, Acrobat, Chrome, and Master PDF Editor, with optional visible pin badges and Markdown/Plain-Text digest export. |
-| **Edit PDF** | `/edit-pdf` | Click-to-edit existing text lines ("whiteout & replace"), add custom text boxes, draw translucent highlights or solid whiteout patches, stamp checkmarks/badges/images, and fill or flatten embedded PDF forms. |
+| **PDF Viewer & Notes** | `/pdf-notes` | Standalone PDF reader & sticky-note annotator (Scroll or Single-page modes, thumbnail rail, zoom, document text search, collapsible note sidebar). Reads and writes ISO 32000 `/Subtype /Text` `/Annots` comments readable in Okular, Acrobat, Chrome, and Master PDF Editor, with optional visible pin badges and Markdown/Plain-Text digest export. Comments attached to other markup, such as highlights, are shown read-only and kept as they are. Asks before discarding notes you haven't downloaded. |
+| **Edit PDF** | `/edit-pdf` | Click-to-edit existing text lines ("whiteout & replace"), add custom text boxes, draw translucent highlights or solid whiteout patches, stamp checkmarks/badges/images, and fill or flatten embedded PDF forms. New text can use Latin, Greek, Cyrillic, Chinese, Japanese and Korean characters (also in Watermark and Sign); unsupported ones, such as Arabic, Hebrew, Thai or emoji, are reported instead of being dropped. |
 | **Merge PDF** | `/merge-pdf` | Combine multiple PDFs in custom order with page counts and preview cards. |
 | **Split PDF** | `/split-pdf` | Extract specific page ranges (e.g., `1-3, 7`) into one PDF, or split every page into separate `.pdf` files inside a `.zip`. |
 | **Rotate PDF** | `/rotate-pdf` | Permanently rotate all pages or individually selected thumbnails by `90 deg`, `180 deg`, or `270 deg`. |
@@ -192,16 +192,16 @@ Designed specifically to convert lengthy reports, agendas, manuals, and policy P
 
 | Tool | Route | What It Does |
 | :--- | :--- | :--- |
-| **Compress PDF** | `/compress-pdf` | Reduce PDF file size via `Lossless Structure Optimization`, `Balanced Size & Quality` (`1.4x` JPEG), or `Maximum Compression` (`1.0x` JPEG), with optional metadata stripping and before/after savings stats. |
+| **Compress PDF** | `/compress-pdf` | Reduce PDF file size via `Lossless Structure Optimization`, `Balanced Size & Quality` (`1.4x` JPEG), or `Maximum Compression` (`1.0x` JPEG), keeping the original page size, with optional metadata stripping and before/after savings stats. |
 
 ### Security & Signing Tools
 
 | Tool | Route | What It Does |
 | :--- | :--- | :--- |
 | **Sign PDF** | `/sign-pdf` | Draw a freehand signature or type a signature with stylized preview, then click anywhere on the interactive page preview to place it (or use quick corner presets) with optional signer name & date footer. |
-| **Redact PDF** | `/redact-pdf` | Click-and-drag custom redaction boxes directly over rendered PDF pages and/or list confidential keywords for automatic detection. The default **Secure** output flattens pages into images at a resolution you choose (100–300 dpi, original page size kept) and scrubs metadata, so redacted text cannot be recovered. **Cover only** draws black boxes but leaves the text underneath extractable, and is labelled as not secure. |
+| **Redact PDF** | `/redact-pdf` | Click-and-drag custom redaction boxes directly over rendered PDF pages and/or list confidential keywords for automatic detection in page text and form fields, including phrases that wrap across lines. Keywords that aren't found are listed after redacting; text inside scanned images isn't searched, so draw boxes over it. The default **Secure** output flattens pages into images at a resolution you choose (100–300 dpi, original page size kept) and scrubs metadata, so redacted text cannot be recovered. **Cover only** draws black boxes (removing any form fields, links and notes under them) but leaves the text underneath extractable, and is labelled as not secure. |
 | **Watermark PDF** | `/watermark-pdf` | Stamp custom text or transparent PNG logo watermarks across PDF pages with configurable opacity, rotation angle, color, and placement/tiling controls. |
-| **Remove Watermark PDF** | `/remove-watermark-pdf` | Detect and strip text-based watermarks, matching pattern phrases, and watermark/stamp PDF annotations. |
+| **Remove Watermark PDF** | `/remove-watermark-pdf` | Detect and strip text-based watermarks, matching pattern phrases, and watermark/stamp PDF annotations. Links, form fields and comments are kept. |
 | **Protect PDF** | `/protect-pdf` | Encrypt a PDF with standard PDF password encryption — **AES-256** by default, or **RC4 128-bit** for very old readers — so Adobe Acrobat, Okular, Chrome, and Edge prompt for the password on open (`Standard Password Encryption`), optionally with a separate permissions password (a random one is used if left blank, so print/copy limits apply), or open without a password but with print/copy permission limits (`Owner Permissions & Metadata Shield`). Bookmarks, forms, and attachments are kept. RC4 passwords may use printable ASCII and accented Latin letters; AES-256 accepts any characters. |
 | **Unlock PDF** | `/unlock-pdf` | Decrypt AES-256, AES-128, or RC4 (40/128-bit) password-protected PDFs from any app (user or owner password) while keeping bookmarks, forms, and metadata, unlock legacy `PDFTextLockV1` envelopes, or strip owner copy/print restrictions from PDFs you own. |
 
