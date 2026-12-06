@@ -36,6 +36,7 @@ import {
   type RenderedPagePreview,
 } from '../lib/pdfThumbnails';
 import { generateSamplePdfBytes } from '../lib/samplePdfGenerator';
+import { useUnsavedWarning } from '../lib/useUnsavedWarning';
 
 type ViewerMode = 'read' | 'add-note';
 type LayoutMode = 'single' | 'continuous';
@@ -115,6 +116,8 @@ export function PdfNotesPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [resultBytes, setResultBytes] = useState<Uint8Array | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [hasUnsavedNotes, setHasUnsavedNotes] = useState(false);
+  const confirmDiscard = useUnsavedWarning(hasUnsavedNotes);
 
   useEffect(() => {
     try {
@@ -158,7 +161,9 @@ export function PdfNotesPage() {
         buffer,
         layout,
       });
+      setThumbnails([]);
       setNotes(extractedNotes);
+      setHasUnsavedNotes(false);
       setSelectedPage(1);
       if (extractedNotes.length > 0) {
         setSelectedNoteId(extractedNotes[0].id);
@@ -215,7 +220,7 @@ export function PdfNotesPage() {
     if (win.launchQueue?.setConsumer) {
       win.launchQueue.setConsumer((launchParams) => {
         const handle = launchParams.files?.[0];
-        if (!handle?.getFile) return;
+        if (!handle?.getFile || !confirmDiscard()) return;
         void handle
           .getFile()
           .then(async (file) => {
@@ -227,7 +232,7 @@ export function PdfNotesPage() {
           });
       });
     }
-  }, [loadBuffer]);
+  }, [loadBuffer, confirmDiscard]);
 
   useEffect(() => {
     if (!loadedDoc || layoutMode !== 'single') {
@@ -253,7 +258,7 @@ export function PdfNotesPage() {
   }, [loadedDoc, selectedPage, layoutMode, zoomPct, showNotesPanel]);
 
   useEffect(() => {
-    if (!loadedDoc || !showThumbnails || thumbnails.length > 0 || isLoadingThumbs) return;
+    if (!loadedDoc || !showThumbnails || thumbnails.length > 0) return;
     let cancelled = false;
     setIsLoadingThumbs(true);
     void renderPdfThumbnails(loadedDoc.buffer, 60)
@@ -269,7 +274,7 @@ export function PdfNotesPage() {
     return () => {
       cancelled = true;
     };
-  }, [loadedDoc, showThumbnails, thumbnails.length, isLoadingThumbs]);
+  }, [loadedDoc, showThumbnails, thumbnails.length]);
 
   const handleFiles = async (files: FileList | null) => {
     setError(null);
@@ -354,6 +359,7 @@ export function PdfNotesPage() {
         createdAt: new Date().toISOString(),
       };
       setNotes((prev) => [...prev, newNote]);
+      setHasUnsavedNotes(true);
       setSelectedNoteId(newNote.id);
       setShowNotesPanel(true);
       setResultBytes(null);
@@ -364,11 +370,13 @@ export function PdfNotesPage() {
 
   const updateNote = useCallback((id: string, patch: Partial<PdfNoteItem>) => {
     setResultBytes(null);
+    setHasUnsavedNotes(true);
     setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, ...patch } : n)));
   }, []);
 
   const deleteNote = useCallback((id: string) => {
     setResultBytes(null);
+    setHasUnsavedNotes(true);
     setNotes((prev) => prev.filter((n) => n.id !== id));
     setSelectedNoteId((curr) => (curr === id ? null : curr));
   }, []);
@@ -583,6 +591,8 @@ export function PdfNotesPage() {
               <button
                 type="button"
                 onClick={() => {
+                  if (!confirmDiscard()) return;
+                  setHasUnsavedNotes(false);
                   setLoadedDoc(null);
                   setNotes([]);
                   setSelectedNoteId(null);
@@ -872,7 +882,20 @@ export function PdfNotesPage() {
                 </div>
 
                 {/* Active Note Editor */}
-                {selectedNote && (
+                {selectedNote?.markupType && (
+                  <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">
+                    <div className="font-bold text-slate-900">
+                      Note #{noteNumberById.get(selectedNote.id) ?? 1} • Page{' '}
+                      {selectedNote.pageNumber} • {selectedNote.author}
+                    </div>
+                    <p className="leading-relaxed whitespace-pre-wrap">{selectedNote.contents}</p>
+                    <p className="text-[11px] text-slate-500">
+                      This comment belongs to other markup in the PDF, such as a highlight, so it
+                      can&apos;t be changed here. Saving keeps it as it is.
+                    </p>
+                  </div>
+                )}
+                {selectedNote && !selectedNote.markupType && (
                   <div className="space-y-2.5 rounded-xl border border-brand-border bg-brand-light/40 p-3.5">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-brand-dark">
@@ -1023,7 +1046,9 @@ export function PdfNotesPage() {
 
                   <button
                     type="button"
-                    disabled={isSaving || notes.every((n) => !n.contents.trim())}
+                    disabled={
+                      isSaving || (!hasUnsavedNotes && notes.every((n) => !n.contents.trim()))
+                    }
                     onClick={() => void handleSavePdf()}
                     className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-brand-hover disabled:opacity-50"
                   >
@@ -1073,20 +1098,22 @@ export function PdfNotesPage() {
                   <span>Annotated PDF Ready</span>
                 </div>
                 <p className="mt-1 text-xs text-slate-700">
-                  Saved with <strong>{notes.filter((n) => n.contents.trim()).length}</strong>{' '}
+                  Saved with{' '}
+                  <strong>{notes.filter((n) => n.contents.trim() && !n.markupType).length}</strong>{' '}
                   standard PDF sticky-note annotations (readable in Okular, Acrobat, Chrome, and
                   Master PDF Editor).
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
                   triggerBlobDownload(
                     resultBytes,
                     deriveOutputFileName(loadedDoc.fileName, 'annotated', 'pdf'),
                     'application/pdf',
-                  )
-                }
+                  );
+                  setHasUnsavedNotes(false);
+                }}
                 className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover"
               >
                 <Download className="h-4 w-4" />

@@ -84,6 +84,7 @@ export async function rasterizeAndCompressPdfInBrowser(
     pageSize: 'fit',
     orientation: 'auto',
     marginPt: 0,
+    pixelsPerPoint: scale, // keep the original page size
   });
 
   if (stripMetadata) {

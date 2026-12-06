@@ -1,5 +1,6 @@
 /** Page numbers: draws formatted page labels onto PDF pages. */
 import { PDFDocument, StandardFonts, rgb } from '@cantoo/pdf-lib';
+import { drawInDisplaySpace } from './displaySpace';
 
 export type PageNumberPosition =
   'bottom-center' | 'bottom-right' | 'bottom-left' | 'top-center' | 'top-right' | 'top-left';
@@ -52,28 +53,29 @@ export async function addPageNumbersToPdf(
     if (options.skipFirstPage && i === 0) continue;
 
     const page = pages[i];
-    const { width, height } = page.getSize();
-    const displayNum = options.startNumber + i;
-    const label = formatPageNumberLabel(displayNum, totalDisplayed, options.format);
-    const textWidth = font.widthOfTextAtSize(label, fontSize);
+    await drawInDisplaySpace(page, ({ width, height }) => {
+      const displayNum = options.startNumber + i;
+      const label = formatPageNumberLabel(displayNum, totalDisplayed, options.format);
+      const textWidth = font.widthOfTextAtSize(label, fontSize);
 
-    let x = width / 2 - textWidth / 2;
-    if (options.position.endsWith('-left')) {
-      x = margin;
-    } else if (options.position.endsWith('-right')) {
-      x = Math.max(margin, width - margin - textWidth);
-    }
+      let x = width / 2 - textWidth / 2;
+      if (options.position.endsWith('-left')) {
+        x = margin;
+      } else if (options.position.endsWith('-right')) {
+        x = Math.max(margin, width - margin - textWidth);
+      }
 
-    const y = options.position.startsWith('top-')
-      ? Math.max(margin, height - margin - fontSize)
-      : margin;
+      const y = options.position.startsWith('top-')
+        ? Math.max(margin, height - margin - fontSize)
+        : margin;
 
-    page.drawText(label, {
-      x,
-      y,
-      size: fontSize,
-      font,
-      color: rgb(0.15, 0.2, 0.28),
+      page.drawText(label, {
+        x,
+        y,
+        size: fontSize,
+        font,
+        color: rgb(0.15, 0.2, 0.28),
+      });
     });
   }
 

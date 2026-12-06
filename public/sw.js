@@ -52,7 +52,8 @@ self.addEventListener('fetch', (event) => {
   // OCR engine/language files and pdf.js decoders, cMaps and fonts (large or numerous, rarely
   // change): cached on first use, not at install.
   const isLazyAsset =
-    isSameOrigin && (url.pathname.startsWith('/ocr/') || url.pathname.startsWith('/pdfjs/'));
+    isSameOrigin &&
+    ['/ocr/', '/pdfjs/', '/fonts/'].some((prefix) => url.pathname.startsWith(prefix));
 
   if (!isSameOrigin) return;
 

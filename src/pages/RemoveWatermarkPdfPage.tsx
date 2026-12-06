@@ -256,7 +256,9 @@ export function RemoveWatermarkPdfPage() {
                   }}
                   className="h-4 w-4 accent-brand"
                 />
-                <span>Strip PDF stamp, watermark, and overlay annotations</span>
+                <span>
+                  Remove stamp and watermark annotations (keeps links, forms and comments)
+                </span>
               </label>
 
               <button
