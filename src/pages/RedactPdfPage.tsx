@@ -200,7 +200,13 @@ export function RedactPdfPage() {
 
       let finalBytes = redacted.bytes;
       if (flattenPages) {
-        finalBytes = await flattenPdfPagesInBrowser(redacted.bytes, flattenDpi / 72, scrubMetadata);
+        // Flatten the original and paint the boxes on the page images, above everything else.
+        finalBytes = await flattenPdfPagesInBrowser(
+          loadedDoc.buffer,
+          flattenDpi / 72,
+          scrubMetadata,
+          redacted.areas,
+        );
       }
 
       setResultFlattened(flattenPages);
@@ -296,7 +302,9 @@ export function RedactPdfPage() {
                   className="w-full rounded-lg border border-slate-200 bg-white p-2.5 text-sm text-slate-900 focus:border-brand focus:outline-none"
                 />
                 <p className="text-[11px] text-slate-500">
-                  Comma or newline separated; scans all pages case-insensitively.
+                  Comma or newline separated; not case-sensitive. Searches page text and form
+                  fields, and blacks out the whole piece of text (often the full line) around each
+                  match. Text inside scanned images isn&apos;t searched.
                 </p>
               </div>
 
@@ -577,6 +585,12 @@ export function RedactPdfPage() {
                     : '0 matched items'}{' '}
                   ({formatBytes(result.bytes.byteLength)}).
                 </p>
+                {result.unmatchedTerms.length > 0 && (
+                  <p role="alert" className="mt-1 text-xs font-semibold text-red-700">
+                    Not found, so not redacted: {result.unmatchedTerms.join(', ')}. If you can see
+                    this text in the PDF, draw a box over it.
+                  </p>
+                )}
                 {!resultFlattened && (
                   <p className="mt-1 text-xs font-semibold text-red-700">
                     Cover only: the text under the black boxes is still in this file. Don&apos;t

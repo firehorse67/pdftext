@@ -8,6 +8,8 @@ export interface PdfToImagesOptions {
   scale: number;
   jpegQuality: number;
   baseFileName?: string;
+  /** Draws on top of each rendered page, in canvas pixels, before it is encoded. */
+  paintOver?: (ctx: CanvasRenderingContext2D, pageNumber: number) => void;
 }
 
 export interface RenderedPdfImage {
@@ -30,6 +32,8 @@ export interface ImagesToPdfOptions {
   pageSize: 'fit' | 'a4' | 'letter';
   orientation: 'auto' | 'portrait' | 'landscape';
   marginPt: number;
+  /** Image pixels per point for 'fit' pages (default 1). */
+  pixelsPerPoint?: number;
 }
 
 function dataUrlToUint8Array(dataUrl: string): Uint8Array {
@@ -80,10 +84,24 @@ export async function renderPdfPagesToImages(
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       await page.render({ canvas, viewport }).promise;
 
+      let output = canvas;
+      if (options.paintOver) {
+        // Paint on a fresh copy, so no clip, transform or blending left by the page applies.
+        output = document.createElement('canvas');
+        output.width = canvas.width;
+        output.height = canvas.height;
+        const outputCtx = output.getContext('2d');
+        if (!outputCtx) {
+          throw new Error('Unable to initialize 2D canvas context for image export.');
+        }
+        outputCtx.drawImage(canvas, 0, 0);
+        options.paintOver(outputCtx, pageNumber);
+      }
+
       const dataUrl =
         mimeType === 'image/png'
-          ? canvas.toDataURL('image/png')
-          : canvas.toDataURL('image/jpeg', Math.min(1, Math.max(0.2, options.jpegQuality)));
+          ? output.toDataURL('image/png')
+          : output.toDataURL('image/jpeg', Math.min(1, Math.max(0.2, options.jpegQuality)));
       const bytes = dataUrlToUint8Array(dataUrl);
 
       results.push({
@@ -127,8 +145,9 @@ export async function imagesToPdfBuffer(
     let pageHeight: number;
 
     if (options.pageSize === 'fit') {
-      pageWidth = embedded.width + margin * 2;
-      pageHeight = embedded.height + margin * 2;
+      const pixelsPerPoint = options.pixelsPerPoint ?? 1;
+      pageWidth = embedded.width / pixelsPerPoint + margin * 2;
+      pageHeight = embedded.height / pixelsPerPoint + margin * 2;
     } else {
       const baseW = options.pageSize === 'a4' ? 595.28 : 612;
       const baseH = options.pageSize === 'a4' ? 841.89 : 792;
