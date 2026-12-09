@@ -143,7 +143,7 @@ Designed specifically to convert lengthy reports, agendas, manuals, and policy P
    - **Reconstruct paragraphs**: Unwraps hard PDF line breaks so wrapped sentences flow cleanly with a blank line (`\n\n`) between paragraphs.
    - **Preserve bullet points on separate lines**: Keeps bulleted and numbered list items on individual lines while joining wrapped continuation lines.
    - **Preserve section headings**: Separates larger or bold headings with blank lines (`##` in Markdown).
-   - **Skip chart & graph labels**: Filters rotated axis text, numeric tick marks, and text fragments sitting inside graphical plot boxes.
+   - **Skip chart & graph labels**: Filters rotated axis text, numeric tick marks, and text fragments sitting inside graphical plot boxes. Tables of figures, such as statements and invoices, are recognised by their layout and kept, whether plain, ruled or shaded. If a chart looks like a table, some of its labels may be kept too.
    - **Strip headers, footers & page numbers**: Automatically removes repeating top/bottom margin text across pages.
    - **Strip repeated mid-page banners**: Detects sub-report banners or headers that repeat once per page inside multi-page table sections and strips them without deleting genuine recurring cell labels.
    - **De-hyphenate line wraps**: Rejoins words hyphenated across line endings while keeping genuine compound hyphens intact.
@@ -182,10 +182,10 @@ Designed specifically to convert lengthy reports, agendas, manuals, and policy P
 | :--- | :--- | :--- |
 | **PDF Viewer & Notes** | `/pdf-notes` | Standalone PDF reader & sticky-note annotator (Scroll or Single-page modes, thumbnail rail, zoom, document text search, collapsible note sidebar). Reads and writes ISO 32000 `/Subtype /Text` `/Annots` comments readable in Okular, Acrobat, Chrome, and Master PDF Editor, with optional visible pin badges and Markdown/Plain-Text digest export. Comments attached to other markup, such as highlights, are shown read-only and kept as they are. Asks before discarding notes you haven't downloaded. |
 | **Edit PDF** | `/edit-pdf` | Click-to-edit existing text lines ("whiteout & replace"), add custom text boxes, draw translucent highlights or solid whiteout patches, stamp checkmarks/badges/images, and fill or flatten embedded PDF forms. New text can use Latin, Greek, Cyrillic, Chinese, Japanese and Korean characters (also in Watermark and Sign); unsupported ones, such as Arabic, Hebrew, Thai or emoji, are reported instead of being dropped. |
-| **Merge PDF** | `/merge-pdf` | Combine multiple PDFs in custom order with page counts and preview cards. |
-| **Split PDF** | `/split-pdf` | Extract specific page ranges (e.g., `1-3, 7`) into one PDF, or split every page into separate `.pdf` files inside a `.zip`. |
+| **Merge PDF** | `/merge-pdf` | Combine multiple PDFs in custom order with page counts and preview cards. Form fields stay fillable; if two files use the same field name, the second is renamed (e.g. `name_2`) so each keeps its own value. |
+| **Split PDF** | `/split-pdf` | Extract specific page ranges (e.g., `1-3, 7`) into one PDF, or split every page into separate `.pdf` files inside a `.zip`. Form fields stay fillable, and nothing from the pages you leave out (text, form values) stays in the new file. |
 | **Rotate PDF** | `/rotate-pdf` | Permanently rotate all pages or individually selected thumbnails by `90 deg`, `180 deg`, or `270 deg`. |
-| **Rearrange Pages** | `/rearrange-pdf` | Visually reorder pages (drag/move controls) and delete unwanted pages from a document before saving. |
+| **Rearrange Pages** | `/rearrange-pdf` | Visually reorder pages (drag/move controls) and delete unwanted pages from a document before saving. Deleted pages' text and form values are removed from the file; bookmark titles and attachments are kept. |
 | **Page Numbers** | `/page-numbers-pdf` | Stamp custom page numbers (`1`, `Page 1`, `Page 1 of N`) with position (`top/bottom` left/center/right), start number, font size, and optional cover-page skip. |
 
 ### Optimize Tools

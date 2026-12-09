@@ -1,3 +1,4 @@
+import { isMoney, layOutTable, scanFigures, type FigureTable } from './figureTables';
 import type { TextItem } from 'pdfjs-dist/types/src/display/api';
 import { openPdfDocument, pdfjsLib } from './pdfWorker';
 
@@ -115,6 +116,14 @@ interface VisualLine {
   tableLeftCells?: string[];
   tableRightText?: string;
   isTableContinuation?: boolean;
+  /** Table of figures this line belongs to; the filters below leave such lines alone. */
+  figureTable?: FigureTable<VisualLine>;
+  /** Shares its row with an amount of money. */
+  moneyRow?: { labelled: boolean };
+  /** A finished row of a table of figures, to be output on its own. */
+  isFigureRow?: boolean;
+  /** First row of a table with column names. */
+  startsTable?: boolean;
 }
 
 interface ChartRegion {
@@ -130,10 +139,14 @@ interface TextBlock {
   text: string;
   startX: number;
   tableCells?: string[];
+  /** A table row that no other text may be joined to. */
+  isClosed?: boolean;
+  startsTable?: boolean;
 }
 
 const BULLET_LINE_RE =
   /^(?:[•●○▪▫◦‣⁃*]|[-–—](?=\s)|\d{1,3}[.)]|\([a-zA-Z0-9]{1,3}\)|[a-zA-Z][.)])\s+\S/;
+const BOLD_FONT_RE = /bold|black|heavy|demi/i;
 const PAGE_NUMBER_RE =
   /^(?:page\s*)?\d+(?:\s*(?:of|\/)\s*\d+)?$|^[-–—]\s*\d+\s*[-–—]$|^[ivxlcdm]{1,6}$/i;
 const AXIS_TOKEN_RE =
@@ -270,7 +283,7 @@ export async function extractDocumentLayout(
   onProgress?: (page: number, total: number) => void,
 ): Promise<ExtractedDocumentLayout> {
   const dataCopy = new Uint8Array(fileBuffer.slice(0));
-  const loadingTask = openPdfDocument(dataCopy);
+  const loadingTask = openPdfDocument(dataCopy, undefined, { fontExtraProperties: true });
   const pdf = await loadingTask.promise;
   const totalPages = pdf.numPages;
   const pages: ExtractedPageLayout[] = [];
@@ -281,6 +294,28 @@ export async function extractDocumentLayout(
       const page = await pdf.getPage(pageNumber);
       const viewport = page.getViewport({ scale: 1 });
       const textContent = await page.getTextContent();
+
+      let graphicBoxes: GraphicBox[] = [];
+      try {
+        const opList = await page.getOperatorList();
+        graphicBoxes = extractGraphicBoxesFromOps(
+          opList.fnArray,
+          opList.argsArray,
+          viewport.transform,
+          viewport.width,
+          viewport.height,
+        );
+      } catch {
+        // Non-fatal: continue with text-only heuristics if operator list inspection fails
+        graphicBoxes = [];
+      }
+
+      // pdf.js gives fonts internal names; the real one is known once the page's fonts are loaded.
+      const realFontName = (fontName: string): string => {
+        if (!page.commonObjs.has(fontName)) return '';
+        const font = page.commonObjs.get(fontName) as { name?: string } | null;
+        return font?.name ?? '';
+      };
 
       const styles = (textContent.styles ?? {}) as Record<string, { fontFamily?: string }>;
       const items: PositionedTextItem[] = [];
@@ -305,13 +340,9 @@ export async function extractDocumentLayout(
         const isRotated = scaleX > 0 && (Math.abs(vt[1]) / scaleX > 0.15 || vt[0] < -0.1 * scaleX);
 
         const styleFamily = styles[rawItem.fontName]?.fontFamily ?? '';
-        const fontId = `${rawItem.fontName} ${styleFamily}`.toLowerCase();
-        const isBold =
-          fontId.includes('bold') ||
-          fontId.includes('black') ||
-          fontId.includes('heavy') ||
-          fontId.includes('semibold') ||
-          fontId.includes('demi');
+        const isBold = BOLD_FONT_RE.test(
+          `${rawItem.fontName} ${styleFamily} ${realFontName(rawItem.fontName)}`,
+        );
 
         items.push({
           str: normalized,
@@ -325,21 +356,6 @@ export async function extractDocumentLayout(
           isBold,
           isRotated,
         });
-      }
-
-      let graphicBoxes: GraphicBox[] = [];
-      try {
-        const opList = await page.getOperatorList();
-        graphicBoxes = extractGraphicBoxesFromOps(
-          opList.fnArray,
-          opList.argsArray,
-          viewport.transform,
-          viewport.width,
-          viewport.height,
-        );
-      } catch {
-        // Non-fatal: continue with text-only heuristics if operator list inspection fails
-        graphicBoxes = [];
       }
 
       pages.push({
@@ -357,6 +373,7 @@ export async function extractDocumentLayout(
   return { totalPages, pages };
 }
 
+/** Page numbers in a range such as "1-5, 8": every page if blank, none if nothing matches. */
 export function parsePageRange(rangeInput: string, totalPages: number): Set<number> {
   const trimmed = rangeInput.trim();
   if (!trimmed) {
@@ -369,8 +386,9 @@ export function parsePageRange(rangeInput: string, totalPages: number): Set<numb
     if (!token) continue;
     const rangeMatch = token.match(/^(\d+)\s*-\s*(\d+)$/);
     if (rangeMatch) {
-      const start = Math.max(1, Number(rangeMatch[1]));
-      const end = Math.min(totalPages, Number(rangeMatch[2]));
+      const [a, b] = [Number(rangeMatch[1]), Number(rangeMatch[2])];
+      const start = Math.max(1, Math.min(a, b));
+      const end = Math.min(totalPages, Math.max(a, b));
       for (let p = start; p <= end; p++) {
         selected.add(p);
       }
@@ -382,9 +400,6 @@ export function parsePageRange(rangeInput: string, totalPages: number): Set<numb
     }
   }
 
-  if (selected.size === 0) {
-    return new Set(Array.from({ length: totalPages }, (_, idx) => idx + 1));
-  }
   return selected;
 }
 
@@ -564,18 +579,39 @@ function normalizeMarginSignature(text: string): string {
   return text.trim().toLowerCase().replace(/\d+/g, '#').replace(/\s+/g, ' ');
 }
 
+/** Marks the lines that belong to tables of figures, or share a row with an amount of money. */
+function markFigures(lines: VisualLine[], page: ExtractedPageLayout): VisualLine[] {
+  const { tables, moneyLines } = scanFigures(
+    lines,
+    buildChartRegions(page.graphicBoxes, page.width),
+    (items) => buildVisualLine(items).text,
+  );
+  for (const table of tables) {
+    for (const line of table.lines) line.figureTable = table;
+  }
+  for (const [line, row] of moneyLines) line.moneyRow = row;
+  return lines;
+}
+
 function stripHeadersAndFootersAcrossPages(
   pagesLines: Array<{ page: ExtractedPageLayout; lines: VisualLine[] }>,
 ): { filtered: Array<{ page: ExtractedPageLayout; lines: VisualLine[] }>; strippedCount: number } {
   const signatureCounts = new Map<string, Set<number>>();
   const isMarginLine = (line: VisualLine, pageHeight: number) =>
     line.yFromTop <= pageHeight * 0.085 || line.yFromTop >= pageHeight * 0.915;
+  // Amounts, and tables that run into the margin, are content. A small block of details wholly
+  // inside the margin may be a running header, but only if it repeats exactly, digits included.
+  const isContent = (line: VisualLine, pageHeight: number) =>
+    Boolean(line.moneyRow) ||
+    [...(line.figureTable?.lines ?? [])].some((other) => !isMarginLine(other, pageHeight));
+  const signatureOf = (line: VisualLine) =>
+    line.figureTable ? `=${line.text.trim()}` : normalizeMarginSignature(line.text);
 
   if (pagesLines.length >= 2) {
     for (const { page, lines } of pagesLines) {
       for (const line of lines) {
         if (!isMarginLine(line, page.height)) continue;
-        const sig = normalizeMarginSignature(line.text);
+        const sig = signatureOf(line);
         if (!sig) continue;
         if (!signatureCounts.has(sig)) {
           signatureCounts.set(sig, new Set());
@@ -591,9 +627,13 @@ function stripHeadersAndFootersAcrossPages(
     for (const line of lines) {
       if (isMarginLine(line, page.height)) {
         const trimmed = line.text.trim();
-        const sig = normalizeMarginSignature(trimmed);
-        const repeatsAcrossPages = (signatureCounts.get(sig)?.size ?? 0) >= 2;
-        if (PAGE_NUMBER_RE.test(trimmed) || repeatsAcrossPages) {
+        const repeatsAcrossPages = (signatureCounts.get(signatureOf(line))?.size ?? 0) >= 2;
+        const isPageNumber = PAGE_NUMBER_RE.test(trimmed);
+        if (
+          isContent(line, page.height)
+            ? isPageNumber && /^page/i.test(trimmed)
+            : isPageNumber || repeatsAcrossPages
+        ) {
           strippedCount++;
           continue;
         }
@@ -621,6 +661,8 @@ function collectRepeatedBannerSignatures(
     for (const line of lines) {
       const trimmed = line.text.trim();
       if (
+        line.figureTable ||
+        line.moneyRow ||
         trimmed.length < 8 ||
         trimmed.length > 115 ||
         BULLET_LINE_RE.test(trimmed) ||
@@ -659,7 +701,7 @@ function collectRepeatedBannerSignatures(
 export function detectRepeatedMidPageBanners(doc: ExtractedDocumentLayout): string[] {
   const pageLines = doc.pages.map((p) => ({
     pageNumber: p.pageNumber,
-    lines: clusterPageLines(p.items, true).lines,
+    lines: markFigures(clusterPageLines(p.items, true).lines, p),
   }));
   return Array.from(collectRepeatedBannerSignatures(pageLines).values()).slice(0, 8);
 }
@@ -691,7 +733,9 @@ function stripMidPageBannersAndCustomPhrases(
       const lower = trimmed.toLowerCase();
       const matchesCustom = customPhrases.some((phrase) => lower.includes(phrase));
       const matchesBanner =
-        repeatedBanners.size > 0 && repeatedBanners.has(normalizeMarginSignature(trimmed));
+        !line.figureTable &&
+        !line.moneyRow &&
+        repeatedBanners.has(normalizeMarginSignature(trimmed));
 
       if (matchesCustom || matchesBanner) {
         strippedCount++;
@@ -802,21 +846,37 @@ function filterChartAndFigureLines(
   graphicBoxes: GraphicBox[],
   pageWidth: number,
 ): { kept: VisualLine[]; strippedCount: number } {
+  const isNear = (line: VisualLine, reg: ChartRegion, pad: number) =>
+    line.right >= reg.x - pad &&
+    line.x <= reg.right + pad &&
+    line.yFromTop + line.height >= reg.y - pad &&
+    line.yFromTop <= reg.bottom + pad;
+  const looseNumbers = lines.filter(
+    (line) =>
+      !line.figureTable &&
+      line.text
+        .trim()
+        .split(/\s+/)
+        .every((token) => AXIS_TOKEN_RE.test(token)),
+  );
   const rawRegions = buildChartRegions(graphicBoxes, pageWidth);
   // Exclude bordered tables/frames containing prose lines so short table cells are preserved
   const regions = rawRegions.filter((reg) => {
     if (reg.kind !== 'vector') return true;
+    // The ruling or shading of a table of figures, or a box around an amount, has none of the
+    // loose numbers a chart has.
+    const holdsFigures = lines.some(
+      (line) => (line.figureTable || line.moneyRow) && isNear(line, reg, 0),
+    );
+    if (holdsFigures && looseNumbers.filter((line) => isNear(line, reg, 34)).length <= 2) {
+      return false;
+    }
     let proseOverlapCount = 0;
     for (const line of lines) {
       const t = line.text.trim();
       const isProse = t.length >= 42 || t.split(/\s+/).length >= 7;
       if (!isProse) continue;
-      const overlapsBox =
-        line.right >= reg.x - 4 &&
-        line.x <= reg.right + 4 &&
-        line.yFromTop + line.height >= reg.y - 4 &&
-        line.yFromTop <= reg.bottom + 4;
-      if (overlapsBox) {
+      if (isNear(line, reg, 4)) {
         proseOverlapCount++;
         if (proseOverlapCount >= 2) return false;
       }
@@ -853,21 +913,25 @@ function filterChartAndFigureLines(
     const trimmed = line.text.trim();
     const endsWithSentencePunct = /[.!?]$/.test(trimmed);
 
-    if (axisRowIndices.has(i) || isAxisTickLine(trimmed)) {
-      strippedCount++;
+    // Whatever the graphics around it, text in a table of figures is content.
+    if (line.figureTable || (line.moneyRow?.labelled && !axisRowIndices.has(i))) {
+      kept.push(line);
       continue;
     }
 
     // Check overlap with padded graphic/chart regions (34pt padding catches adjacent axis ticks)
-    const insideOrNearChart = regions.some((reg) => {
-      const pad = reg.kind === 'vector' ? 34 : 14;
-      return (
-        line.right >= reg.x - pad &&
-        line.x <= reg.right + pad &&
-        line.yFromTop + line.height >= reg.y - pad &&
-        line.yFromTop <= reg.bottom + pad
-      );
-    });
+    const insideOrNearChart = regions.some((reg) =>
+      isNear(line, reg, reg.kind === 'vector' ? 34 : 14),
+    );
+
+    // Away from any graphic, a few loose numbers are more likely to be content than axis labels.
+    const mayBeLooseTick =
+      insideOrNearChart || (looseNumbers.length >= 3 && !isMoney(trimmed) && !line.moneyRow);
+
+    if (mayBeLooseTick && (axisRowIndices.has(i) || isAxisTickLine(trimmed))) {
+      strippedCount++;
+      continue;
+    }
 
     if (
       insideOrNearChart &&
@@ -880,7 +944,7 @@ function filterChartAndFigureLines(
     }
 
     // Isolated standalone numeric/percentage fragments (<= 6 chars) outside normal list items
-    if (trimmed.length <= 6 && ISOLATED_NUMBER_RE.test(trimmed)) {
+    if (mayBeLooseTick && trimmed.length <= 6 && ISOLATED_NUMBER_RE.test(trimmed)) {
       strippedCount++;
       continue;
     }
@@ -1229,6 +1293,51 @@ function lineSpansMultiColumnRowBelow(sorted: VisualLine[], idx: number): boolea
   return false;
 }
 
+/** Orders a page's lines, laying out tables of figures row by row between the other text. */
+function orderPageLines(
+  lines: VisualLine[],
+  pageWidth: number,
+  graphicBoxes: GraphicBox[],
+): VisualLine[] {
+  const kept = new Set(lines);
+  const tables = [...new Set(lines.map((line) => line.figureTable))]
+    .filter((table) => table !== undefined)
+    .sort((a, b) => a.top - b.top || a.left - b.left);
+  let rest = lines.filter((line) => !line.figureTable);
+  const result: VisualLine[] = [];
+
+  for (const table of tables) {
+    // Text above the table or to its left comes first; text to its right follows it.
+    const comesFirst = (line: VisualLine) =>
+      line.baselineY <= table.top + line.height * 0.5 ||
+      (line.yFromTop < table.bottom && line.right <= table.left + 4);
+    result.push(...orderLinesByColumns(rest.filter(comesFirst), pageWidth, graphicBoxes));
+    rest = rest.filter((line) => !comesFirst(line));
+
+    for (const segment of layOutTable(table, kept)) {
+      segment.rows.forEach(({ line, cells }, i) => {
+        result.push({
+          ...line,
+          text: cells.filter(Boolean).join(' '),
+          x: table.left,
+          right: table.right,
+          forceNewBlock: true,
+          isFigureRow: true,
+          ...(segment.rows.length > 1
+            ? {
+                tableLeftCells: cells.slice(0, -1),
+                tableRightText: cells[cells.length - 1],
+                startsTable: i === 0 && segment.hasHeader,
+              }
+            : {}),
+        });
+      });
+    }
+  }
+  result.push(...orderLinesByColumns(rest, pageWidth, graphicBoxes));
+  return result;
+}
+
 function orderLinesByColumns(
   lines: VisualLine[],
   pageWidth: number,
@@ -1348,6 +1457,7 @@ function reconstructPageBlocks(lines: VisualLine[], options: PdfToTextOptions): 
     const maxFs = Math.max(curr.fontSize, prev.fontSize, 8);
     const similarX = Math.abs(curr.x - prev.x) <= maxFs * 1.2;
     const similarFont = Math.abs(curr.fontSize - prev.fontSize) <= 1.5;
+    if (prev.isFigureRow || curr.isFigureRow) continue;
     if (horizOverlap && similarX && similarFont && gap > maxFs * 0.7 && gap < maxFs * 2.2) {
       leadings.push(gap);
     }
@@ -1377,7 +1487,15 @@ function reconstructPageBlocks(lines: VisualLine[], options: PdfToTextOptions): 
         text: line.text,
         startX: line.x,
         tableCells: [...line.tableLeftCells, line.tableRightText ?? line.text],
+        isClosed: line.isFigureRow,
+        startsTable: line.startsTable,
       });
+      prevLine = line;
+      continue;
+    }
+
+    if (line.isFigureRow) {
+      blocks.push({ type: 'paragraph', text: line.text, startX: line.x, isClosed: true });
       prevLine = line;
       continue;
     }
@@ -1400,7 +1518,8 @@ function reconstructPageBlocks(lines: VisualLine[], options: PdfToTextOptions): 
       continue;
     }
 
-    if (!prevBlock || !prevLine) {
+    // Text after a table row starts a new block (a Markdown row outputs only its cells).
+    if (!prevBlock || !prevLine || prevBlock.isClosed || prevBlock.type === 'table-row') {
       blocks.push({
         type: isBullet ? 'list-item' : isHeading ? 'heading' : 'paragraph',
         text: line.text,
@@ -1560,7 +1679,13 @@ function joinBlocksToString(
         blocks[idx].type === 'table-row' &&
         blocks[idx].tableCells?.length === colCount
       ) {
-        rows.push(blocks[idx].tableCells!);
+        const cells = blocks[idx].tableCells!;
+        if (blocks[idx].startsTable) {
+          // Column names repeated on the next page continue the same table.
+          if (cells.join('|') !== rows[0].join('|')) break;
+        } else {
+          rows.push(cells);
+        }
         idx++;
       }
 
@@ -1608,7 +1733,7 @@ export function formatExtractedLayout(
   let pageLinesList = activePages.map((page) => {
     const { lines, rotatedSkipped } = clusterPageLines(page.items, options.skipChartsAndFigures);
     strippedItemsCount += rotatedSkipped;
-    return { page, lines };
+    return { page, lines: markFigures(lines, page) };
   });
 
   if (options.stripHeadersAndFooters) {
@@ -1630,7 +1755,7 @@ export function formatExtractedLayout(
         strippedItemsCount += filtered.strippedCount;
       }
 
-      const ordered = orderLinesByColumns(workingLines, page.width, page.graphicBoxes);
+      const ordered = orderPageLines(workingLines, page.width, page.graphicBoxes);
       const blocks = reconstructPageBlocks(ordered, options);
       return { pageNumber: page.pageNumber, blocks };
     },
@@ -1672,7 +1797,9 @@ export function formatExtractedLayout(
         if (
           lastPrev.type === 'paragraph' &&
           firstCurr.type === 'paragraph' &&
-          !endsWithTerminalPunct
+          !endsWithTerminalPunct &&
+          !lastPrev.isClosed &&
+          !firstCurr.isClosed
         ) {
           lastPrev.text = joinWithDehyphenation(lastPrev.text, firstCurr.text, options.dehyphenate);
           mergedBlocks.push(...blocks.slice(1));

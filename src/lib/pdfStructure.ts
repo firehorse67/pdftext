@@ -63,33 +63,34 @@ export function removeUnreachableObjects(doc: PDFDocument): number {
 }
 
 /**
- * Replaces every reference to `targets` (in any indirect object, at any depth) with null.
- * Used after deleting pages so bookmarks, links and named destinations that pointed at them
- * no longer keep the deleted pages' content inside the file.
+ * Replaces every reference to `targets` (in any indirect object, at any depth) with null, and
+ * redirects references listed in `replacements`. Used after deleting or copying pages so
+ * bookmarks, links and named destinations don't keep other pages' content inside the file.
  */
-export function clearReferencesTo(doc: PDFDocument, targets: ReadonlySet<PDFRef>): number {
-  if (targets.size === 0) return 0;
-  let cleared = 0;
+export function replaceReferences(
+  doc: PDFDocument,
+  targets: ReadonlySet<PDFRef>,
+  replacements: ReadonlyMap<PDFRef, PDFRef> = new Map(),
+): void {
+  if (targets.size === 0 && replacements.size === 0) return;
 
+  const substitute = (child: PDFObject): PDFObject | undefined => {
+    if (!(child instanceof PDFRef)) return undefined;
+    return targets.has(child) ? PDFNull : replacements.get(child);
+  };
   const scrub = (value: PDFObject) => {
     if (value instanceof PDFDict) {
       for (const [key, child] of value.entries()) {
-        if (child instanceof PDFRef && targets.has(child)) {
-          value.set(key, PDFNull);
-          cleared += 1;
-        } else {
-          scrub(child);
-        }
+        const next = substitute(child);
+        if (next) value.set(key, next);
+        else scrub(child);
       }
     } else if (value instanceof PDFArray) {
       for (let i = 0; i < value.size(); i++) {
         const child = value.get(i);
-        if (child instanceof PDFRef && targets.has(child)) {
-          value.set(i, PDFNull);
-          cleared += 1;
-        } else {
-          scrub(child);
-        }
+        const next = substitute(child);
+        if (next) value.set(i, next);
+        else scrub(child);
       }
     } else if (value instanceof PDFStream) {
       scrub(value.dict);
@@ -99,7 +100,6 @@ export function clearReferencesTo(doc: PDFDocument, targets: ReadonlySet<PDFRef>
   for (const [ref, obj] of doc.context.enumerateIndirectObjects()) {
     if (!targets.has(ref)) scrub(obj);
   }
-  return cleared;
 }
 
 /** Refuses PDFs that are still encrypted: editing them without decrypting corrupts them. */

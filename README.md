@@ -12,7 +12,7 @@ Every tool runs locally in browser memory using **PDF.js**, **pdf-lib**, and **T
 
 - **Flagship PDF to Plain Text & Wiki Markdown (`/pdf-to-text`)**
   - Reconstructs wrapped sentences into clean paragraphs separated by blank lines, while preserving bullet points and numbered lists on separate lines.
-  - Filters chart/graph labels, repeating page headers/footers, and mid-page sub-report banners automatically, with one-click custom strip phrase chips.
+  - Filters chart/graph labels, repeating page headers/footers, and mid-page sub-report banners automatically, with one-click custom strip phrase chips. Tables of figures (statements, invoices, accounts) are recognised by their layout and kept, with each amount beside its label.
   - **Wiki Markdown (`.md`)** mode formats multi-column PDF tables into Markdown pipe tables (`| Col 1 | Col 2 |`) and headings (`##`).
   - **Side-by-Side PDF Page Inspector** displays the rendered PDF page alongside the extracted text with Prev/Next navigation, one-click per-page text filtering, and cursor-to-page sync.
   - **Smart Section / AI Token Chunker** splits large 400+ page reports by headings or token limits (`4k`–`32k`) and exports numbered `.zip` bundles.

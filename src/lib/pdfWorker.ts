@@ -46,8 +46,12 @@ const dataOptions = dataBase
  * Opens a PDF with pdf.js using the app's standard options. Always open documents through
  * this helper, and release them with `loadingTask.destroy()` when done.
  */
-export function openPdfDocument(data: Uint8Array, password?: string) {
-  return pdfjsLib.getDocument({ data, verbosity: 0, password, ...dataOptions });
+export function openPdfDocument(
+  data: Uint8Array,
+  password?: string,
+  extra: { fontExtraProperties?: boolean } = {},
+) {
+  return pdfjsLib.getDocument({ data, verbosity: 0, password, ...dataOptions, ...extra });
 }
 
 export { pdfjsLib };

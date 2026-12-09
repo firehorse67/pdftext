@@ -35,6 +35,7 @@ import {
   DEFAULT_PDF_TO_TEXT_OPTIONS,
   detectRepeatedMidPageBanners,
   formatExtractedLayout,
+  parsePageRange,
   splitExtractedTextIntoChunks,
   type ChunkSplitMode,
   type ExtractedDocumentLayout,
@@ -395,6 +396,9 @@ export function PdfToTextPage() {
     }
   };
 
+  const noPagesMatch =
+    activeDoc !== null && parsePageRange(options.pageRange, activeDoc.layout.totalPages).size === 0;
+
   const looksLikeScannedPdf =
     activeDoc !== null &&
     activeDoc.layout.pages.every((p) => p.items.length === 0) &&
@@ -725,6 +729,12 @@ export function PdfToTextPage() {
                         placeholder="All pages (e.g. 1-5, 8)"
                         className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none"
                       />
+                      {noPagesMatch && activeDoc && (
+                        <p role="status" className="mt-1.5 text-xs text-amber-700">
+                          No pages match. This PDF has {activeDoc.layout.totalPages}{' '}
+                          {activeDoc.layout.totalPages === 1 ? 'page' : 'pages'}.
+                        </p>
+                      )}
                     </div>
 
                     {/* Custom Boilerplate Strip Phrases (Enhancement 2) */}
