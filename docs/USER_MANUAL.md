@@ -174,7 +174,7 @@ Designed specifically to convert lengthy reports, agendas, manuals, and policy P
 | **PDF to Plain Text** | `/pdf-to-text` | Reconstruct paragraphs, Wiki Markdown tables, batch corpus, AI chunks, and inspect pages side-by-side. |
 | **PDF to Images** | `/pdf-to-images` | Render every PDF page (or selected range) to crisp **PNG** or **JPG** images and download individually or as a `.zip`. |
 | **Images to PDF** | `/images-to-pdf` | Combine JPG, PNG, and WebP images with custom ordering, page size (`Fit`, `A4`, `Letter`), orientation, and margins. |
-| **OCR PDF** | `/ocr-pdf` | Run client-side **Tesseract.js (WebAssembly)** text recognition on scanned/image PDFs (`English`, `French`, `German`, `Spanish`), copy the recognized paragraphs, or download a clean `.txt` file. |
+| **OCR PDF** | `/ocr-pdf` | Run client-side **Tesseract.js (WebAssembly)** text recognition on scanned/image PDFs (`English`, `French`, `German`, `Spanish`), copy the recognized paragraphs, or download them as `.txt` or Markdown. Tilted, sideways and upside-down pages are corrected, columns and tables are read in order, and wrapped lines are rejoined. Words and pages it is unsure of are listed so you can check them. Scans at 300 dpi by default; use **Fine Print** for very small text. Handwriting and faint or shadowed photos may still need tidying. |
 
 ### Organize Tools
 
