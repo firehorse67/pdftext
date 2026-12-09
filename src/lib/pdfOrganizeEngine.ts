@@ -7,7 +7,8 @@ import {
   PDFRef,
   degrees,
 } from '@cantoo/pdf-lib';
-import { assertNotEncrypted, clearReferencesTo, removeUnreachableObjects } from './pdfStructure';
+import { appendPages, keepOnlyShownPages, tagPages } from './pdfPageScope';
+import { assertNotEncrypted } from './pdfStructure';
 
 export type SplitMode = 'extract-single' | 'split-ranges' | 'every-page';
 
@@ -63,14 +64,12 @@ export async function mergePdfBuffers(
   const merged = await PDFDocument.create();
   for (const buffer of buffers) {
     const src = await PDFDocument.load(buffer, { ignoreEncryption: true });
-    const indices = src.getPageIndices();
-    const copiedPages = await merged.copyPages(src, indices);
-    for (const page of copiedPages) {
-      merged.addPage(page);
-    }
+    tagPages(src, merged.getPageCount());
+    await appendPages(merged, src, src.getPageIndices());
   }
+  keepOnlyShownPages(merged);
 
-  return merged.save();
+  return merged.save({ updateFieldAppearances: false });
 }
 
 /**
@@ -162,12 +161,16 @@ export async function extractPagesFromPdf(
     throw new Error(`Select at least one valid page between 1 and ${totalPages}.`);
   }
 
+  tagPages(src);
+  return copyPagesToNewPdf(src, validIndices);
+}
+
+/** Builds a PDF from 0-based pages of `src` (numbered by `tagPages`) and nothing else. */
+async function copyPagesToNewPdf(src: PDFDocument, indices: number[]): Promise<Uint8Array> {
   const outDoc = await PDFDocument.create();
-  const copiedPages = await outDoc.copyPages(src, validIndices);
-  for (const page of copiedPages) {
-    outDoc.addPage(page);
-  }
-  return outDoc.save();
+  await appendPages(outDoc, src, indices);
+  keepOnlyShownPages(outDoc);
+  return outDoc.save({ updateFieldAppearances: false });
 }
 
 /**
@@ -185,21 +188,11 @@ export async function splitPdfBuffer(
   }
 
   const baseName = sanitizeBaseFileName(options.baseFileName);
+  tagPages(src);
 
   const buildSubPdf = async (pageNumbers: number[], fileName: string): Promise<SplitPdfOutput> => {
-    const outDoc = await PDFDocument.create();
-    const copied = await outDoc.copyPages(
-      src,
-      pageNumbers.map((p) => p - 1),
-    );
-    for (const page of copied) {
-      outDoc.addPage(page);
-    }
-    return {
-      fileName,
-      pageNumbers,
-      bytes: await outDoc.save(),
-    };
+    const indices = pageNumbers.map((p) => p - 1);
+    return { fileName, pageNumbers, bytes: await copyPagesToNewPdf(src, indices) };
   };
 
   if (options.mode === 'every-page') {
@@ -293,6 +286,8 @@ export async function rearrangePdfPages(
     }
   }
 
+  tagPages(doc);
+  const copiedAfter = doc.context.largestObjectNumber;
   const used = new Set<number>();
   const finalPages = [];
   for (const spec of pageSpec) {
@@ -328,13 +323,14 @@ export async function rearrangePdfPages(
     }
   }
 
-  // Bookmarks, links and named destinations pointing at deleted pages would otherwise keep
-  // those pages (and their content) inside the file.
-  const deleted = new Set(
+  const deletedPages = new Set(
     originalPages.filter((_, index) => !used.has(index)).map((page) => page.ref),
   );
-  clearReferencesTo(doc, deleted);
-  removeUnreachableObjects(doc);
+  keepOnlyShownPages(doc, {
+    pages: finalPages.map(({ page }) => page),
+    deletedPages,
+    copiedAfter,
+  });
 
   return doc.save({ updateFieldAppearances: false });
 }
@@ -364,8 +360,16 @@ function computeCrc32(bytes: Uint8Array): number {
  */
 export function buildZipArchive(files: ZipInputFile[]): Uint8Array {
   const encoder = new TextEncoder();
+  const usedNames = new Set<string>();
   const prepared = files.map((file) => {
-    const nameBytes = encoder.encode(file.fileName);
+    // Two entries with the same name would overwrite each other when extracted.
+    const [, stem, ext] = /^(.*?)(\.[^./]*)?$/s.exec(file.fileName) ?? ['', file.fileName, ''];
+    let fileName = file.fileName;
+    for (let n = 2; usedNames.has(fileName.toLowerCase()); n++) {
+      fileName = `${stem} (${n})${ext ?? ''}`;
+    }
+    usedNames.add(fileName.toLowerCase());
+    const nameBytes = encoder.encode(fileName);
     const crc = computeCrc32(file.bytes);
     return {
       nameBytes,
