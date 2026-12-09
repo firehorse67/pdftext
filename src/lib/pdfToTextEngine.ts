@@ -62,6 +62,8 @@ export interface PositionedTextItem {
   fontName: string;
   isBold: boolean;
   isRotated: boolean;
+  /** Known to begin a paragraph, whatever the spacing (set by OCR). */
+  startsParagraph?: boolean;
 }
 
 export interface GraphicBox {
@@ -457,6 +459,7 @@ function buildVisualLine(items: PositionedTextItem[]): VisualLine {
     fontSize: maxFontSize,
     isBold: totalChars > 0 && boldChars / totalChars >= 0.6,
     items: sorted,
+    ...(sorted[0].startsParagraph ? { forceNewBlock: true } : {}),
   };
 }
 

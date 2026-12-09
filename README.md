@@ -26,7 +26,7 @@ Every tool runs locally in browser memory using **PDF.js**, **pdf-lib**, and **T
 
 | Category | Tools |
 | :--- | :--- |
-| **Convert** | **PDF to Plain Text / Wiki Markdown**, **PDF to Images** (PNG/JPG), **Images to PDF** (JPG/PNG/WebP), **OCR PDF** (`English`, `French`, `German`, `Spanish` via WebAssembly Tesseract) |
+| **Convert** | **PDF to Plain Text / Wiki Markdown**, **PDF to Images** (PNG/JPG), **Images to PDF** (JPG/PNG/WebP), **OCR PDF** (`English`, `French`, `German`, `Spanish` via WebAssembly Tesseract, with page straightening, column and table layout, and rejoined paragraphs) |
 | **Organize** | **PDF Viewer & Notes** (fast scroll/single reader, text search, sticky-note annotations saved inside `/Annots`), **Edit PDF** (edit existing text lines, add text boxes, highlights, whiteout, stamps, AcroForm filling), **Merge PDF**, **Split PDF** (ranges or `.zip` per page), **Rotate PDF**, **Rearrange Pages**, **Page Numbers** |
 | **Optimize** | **Compress PDF** (Lossless structure optimization, Balanced / Maximum raster compression, metadata stripping) |
 | **Security & Signing** | **Sign PDF** (draw/type + click-to-place page preview), **Redact PDF** (interactive box drawing + keyword search + page flattening & metadata scrub), **Watermark PDF**, **Remove Watermark PDF**, **Protect PDF**, **Unlock PDF** |

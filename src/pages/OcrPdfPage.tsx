@@ -1,9 +1,16 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Check, Copy, Download, Loader2, RotateCcw, ScanText, Search } from 'lucide-react';
 import { OrganizeToolShell, PdfDropzone } from '../components/OrganizeToolShell';
 import { extractDocumentLayout, getPdfPageCount } from '../lib/engineClient';
 import { parsePageRangeGroups } from '../lib/pdfOrganizeEngine';
-import { formatExtractedLayout } from '../lib/pdfToTextEngine';
+import { layOutOcrPage, type OcrPageLayout } from '../lib/ocr/ocrLayout';
+import { recognizeCanvas } from '../lib/ocr/recognizePage';
+import {
+  formatExtractedLayout,
+  type ExtractedPageLayout,
+  type OutputTextFormat,
+  type PdfToTextOptions,
+} from '../lib/pdfToTextEngine';
 import {
   deriveOutputFileName,
   formatBytes,
@@ -20,14 +27,40 @@ interface LoadedOcrDoc {
   buffer: ArrayBuffer;
 }
 
+// Nothing is filtered out: OCR text is kept in full, only laid out and rejoined.
+const OCR_TEXT_OPTIONS: Partial<PdfToTextOptions> = {
+  skipChartsAndFigures: false,
+  stripHeadersAndFooters: false,
+  stripRepeatedBanners: false,
+};
+
+// Keeps very large pages within what browsers can draw and Tesseract can handle.
+const MAX_IMAGE_SIDE = 5000;
+
+/** Says what to check on a page, or returns null if it was read with confidence. */
+function describeDoubts({ layout, doubtfulWords }: OcrPageLayout): string | null {
+  const total = layout.items.length;
+  if (total === 0) return 'No text found.';
+  if (doubtfulWords.length > total * 0.25) {
+    return 'Much of this page was hard to read. Compare it with the original.';
+  }
+  if (doubtfulWords.length === 0) return null;
+  const shown = doubtfulWords.slice(0, 12).join(', ');
+  const more = doubtfulWords.length - 12;
+  return `Unsure of: ${shown}${more > 0 ? ` and ${more} more` : ''}`;
+}
+
 export function OcrPdfPage() {
   const [loadedDoc, setLoadedDoc] = useState<LoadedOcrDoc | null>(null);
   const [pageRange, setPageRange] = useState('');
-  const [scale, setScale] = useState(2);
+  const [dpi, setDpi] = useState(300);
   const [language, setLanguage] = useState('eng');
   const [isRunning, setIsRunning] = useState(false);
   const [statusLabel, setStatusLabel] = useState<string>('');
-  const [ocrText, setOcrText] = useState<string | null>(null);
+  const [ocrPages, setOcrPages] = useState<ExtractedPageLayout[] | null>(null);
+  const [checks, setChecks] = useState<Array<{ pageNumber: number; note: string }>>([]);
+  const [outputFormat, setOutputFormat] = useState<OutputTextFormat>('txt');
+  const [pageMarkers, setPageMarkers] = useState(true);
   const [ocrModeNote, setOcrModeNote] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [copied, setCopied] = useState(false);
@@ -35,7 +68,8 @@ export function OcrPdfPage() {
 
   const loadBuffer = useCallback(async (fileName: string, buffer: ArrayBuffer) => {
     setError(null);
-    setOcrText(null);
+    setOcrPages(null);
+    setChecks([]);
     setOcrModeNote(null);
     try {
       const pageCount = await getPdfPageCount(buffer);
@@ -69,7 +103,8 @@ export function OcrPdfPage() {
   const handleRunOcr = async () => {
     if (!loadedDoc) return;
     setError(null);
-    setOcrText(null);
+    setOcrPages(null);
+    setChecks([]);
     setOcrModeNote(null);
     setIsRunning(true);
     setStatusLabel('Preparing PDF pages...');
@@ -96,13 +131,16 @@ export function OcrPdfPage() {
       try {
         const loadingTask = openPdfDocument(new Uint8Array(loadedDoc.buffer.slice(0)));
         const pdf = await loadingTask.promise;
-        const pageTexts: string[] = [];
+        const pages: OcrPageLayout[] = [];
+        const nextChecks: typeof checks = [];
 
         try {
           for (let i = 0; i < targetPages.length; i++) {
             const pageNum = targetPages[i];
             setStatusLabel(`Recognizing page ${pageNum} (${i + 1} of ${targetPages.length})...`);
             const page = await pdf.getPage(pageNum);
+            const size = page.getViewport({ scale: 1 });
+            const scale = Math.min(dpi / 72, MAX_IMAGE_SIDE / Math.max(size.width, size.height));
             const viewport = page.getViewport({ scale });
             const canvas = document.createElement('canvas');
             canvas.width = Math.max(1, Math.round(viewport.width));
@@ -113,19 +151,25 @@ export function OcrPdfPage() {
             ctx.fillRect(0, 0, canvas.width, canvas.height);
             await page.render({ canvas, viewport }).promise;
 
-            const result = await worker.recognize(canvas);
-            const cleaned = result.data.text
-              .replace(/\r\n/g, '\n')
-              .replace(/\n{3,}/g, '\n\n')
-              .trim();
-            pageTexts.push(`--- Page ${pageNum} ---\n\n${cleaned || '[No text recognized]'}`);
+            const image = await recognizeCanvas(worker, canvas);
+            const result = layOutOcrPage(
+              image.page.blocks ?? [],
+              { pageNumber: pageNum, width: image.width / scale, height: image.height / scale },
+              1 / scale,
+            );
+            pages.push(result);
+            const note = describeDoubts(result);
+            if (note) nextChecks.push({ pageNumber: pageNum, note });
           }
         } finally {
           await loadingTask.destroy();
         }
 
-        setOcrText(pageTexts.join('\n\n'));
-        setOcrModeNote(`Client-side Tesseract OCR completed across ${targetPages.length} pages.`);
+        setOcrPages(pages.map((entry) => entry.layout));
+        setChecks(nextChecks);
+        setOcrModeNote(
+          `Client-side Tesseract OCR completed on ${targetPages.length} ${targetPages.length === 1 ? 'page' : 'pages'}.`,
+        );
       } finally {
         await worker.terminate();
       }
@@ -134,12 +178,9 @@ export function OcrPdfPage() {
       try {
         setStatusLabel('OCR engine unavailable — extracting embedded text layer...');
         const layout = await extractDocumentLayout(loadedDoc.buffer);
-        const extracted = formatExtractedLayout(layout, {
-          pageRange: targetPages.join(','),
-          includePageMarkers: true,
-        });
-        if (extracted.text.trim()) {
-          setOcrText(extracted.text);
+        const pages = layout.pages.filter((page) => targetPages.includes(page.pageNumber));
+        if (pages.some((page) => page.items.length > 0)) {
+          setOcrPages(pages);
           setOcrModeNote(
             "OCR could not run here, so this is the PDF's embedded text layer instead of recognised text.",
           );
@@ -158,6 +199,19 @@ export function OcrPdfPage() {
       setStatusLabel('');
     }
   };
+
+  const ocrText = useMemo(
+    () =>
+      ocrPages &&
+      formatExtractedLayout(
+        {
+          totalPages: Math.max(...ocrPages.map((page) => page.pageNumber)),
+          pages: ocrPages,
+        },
+        { ...OCR_TEXT_OPTIONS, outputFormat, includePageMarkers: pageMarkers },
+      ).text,
+    [ocrPages, outputFormat, pageMarkers],
+  );
 
   const handleCopy = async () => {
     if (!ocrText) return;
@@ -194,7 +248,7 @@ export function OcrPdfPage() {
         {
           title: 'Search & Export',
           description:
-            'Copy clean recognized paragraphs or save them as a searchable .txt document.',
+            'Copy clean recognized paragraphs or save them as a .txt or Markdown document.',
         },
       ]}
     >
@@ -223,7 +277,8 @@ export function OcrPdfPage() {
               type="button"
               onClick={() => {
                 setLoadedDoc(null);
-                setOcrText(null);
+                setOcrPages(null);
+                setChecks([]);
                 setError(null);
               }}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
@@ -266,16 +321,16 @@ export function OcrPdfPage() {
 
               <div>
                 <label className="block text-xs font-bold tracking-wider text-slate-500 uppercase">
-                  Scan DPI Scale
+                  Scan Resolution
                 </label>
                 <select
-                  value={scale}
-                  onChange={(e) => setScale(Number(e.target.value))}
+                  value={dpi}
+                  onChange={(e) => setDpi(Number(e.target.value))}
                   className="mt-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800"
                 >
-                  <option value={1.5}>1.5x (Fast)</option>
-                  <option value={2}>2.0x (Standard OCR)</option>
-                  <option value={2.5}>2.5x (Fine Print)</option>
+                  <option value={150}>150 dpi (Fast)</option>
+                  <option value={300}>300 dpi (Standard)</option>
+                  <option value={400}>400 dpi (Fine Print)</option>
                 </select>
               </div>
             </div>
@@ -315,6 +370,41 @@ export function OcrPdfPage() {
                 </div>
               )}
 
+              {checks.length > 0 && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+                  <strong>Check these against the original:</strong>
+                  <ul className="mt-1 max-h-40 space-y-0.5 overflow-auto">
+                    {checks.map((check) => (
+                      <li key={check.pageNumber}>
+                        Page {check.pageNumber}: {check.note}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-slate-700">
+                <label className="flex items-center gap-2">
+                  Format
+                  <select
+                    value={outputFormat}
+                    onChange={(e) => setOutputFormat(e.target.value as OutputTextFormat)}
+                    className="rounded-lg border border-slate-200 bg-white px-2 py-1.5"
+                  >
+                    <option value="txt">Plain text (.txt)</option>
+                    <option value="md">Markdown (.md)</option>
+                  </select>
+                </label>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={pageMarkers}
+                    onChange={(e) => setPageMarkers(e.target.checked)}
+                  />
+                  Page markers
+                </label>
+              </div>
+
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="relative flex-1 min-w-[200px]">
                   <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
@@ -345,14 +435,16 @@ export function OcrPdfPage() {
                     onClick={() =>
                       triggerBlobDownload(
                         new TextEncoder().encode(ocrText),
-                        deriveOutputFileName(loadedDoc.fileName, 'ocr', 'txt'),
-                        'text/plain;charset=utf-8',
+                        deriveOutputFileName(loadedDoc.fileName, 'ocr', outputFormat),
+                        outputFormat === 'md'
+                          ? 'text/markdown;charset=utf-8'
+                          : 'text/plain;charset=utf-8',
                       )
                     }
                     className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-hover"
                   >
                     <Download className="h-3.5 w-3.5" />
-                    Download .txt
+                    Download .{outputFormat}
                   </button>
                 </div>
               </div>
