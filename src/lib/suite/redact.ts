@@ -152,12 +152,13 @@ export async function flattenPdfPagesInBrowser(
     format: 'png',
     scale,
     jpegQuality: 0.92,
-    paintOver: (ctx, pageNumber) => {
+    // Each page's own scale: a very large page is drawn at a lower one.
+    paintOver: (ctx, pageNumber, pageScale) => {
       ctx.fillStyle = '#000000';
       for (const area of areas) {
         if (area.pageNumber !== pageNumber) continue;
         ctx.beginPath();
-        for (const [x, y] of area.points) ctx.lineTo(x * scale, y * scale);
+        for (const [x, y] of area.points) ctx.lineTo(x * pageScale, y * pageScale);
         ctx.closePath();
         ctx.fill();
       }
@@ -166,8 +167,8 @@ export async function flattenPdfPagesInBrowser(
   const doc = await PDFDocument.create();
   for (const image of rendered) {
     const embedded = await doc.embedPng(image.bytes);
-    const width = image.width / scale;
-    const height = image.height / scale;
+    const width = image.width / image.scale;
+    const height = image.height / image.scale;
     const page = doc.addPage([width, height]);
     page.drawImage(embedded, { x: 0, y: 0, width, height });
   }

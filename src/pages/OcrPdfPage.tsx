@@ -17,6 +17,7 @@ import {
   readSinglePdfFile,
   triggerBlobDownload,
 } from '../lib/pdfThumbnails';
+import { fitScaleToCanvasLimit } from '../lib/canvasLimits';
 import { openPdfDocument } from '../lib/pdfWorker';
 import { generateSamplePdfBytes } from '../lib/samplePdfGenerator';
 
@@ -140,7 +141,11 @@ export function OcrPdfPage() {
             setStatusLabel(`Recognizing page ${pageNum} (${i + 1} of ${targetPages.length})...`);
             const page = await pdf.getPage(pageNum);
             const size = page.getViewport({ scale: 1 });
-            const scale = Math.min(dpi / 72, MAX_IMAGE_SIDE / Math.max(size.width, size.height));
+            const scale = fitScaleToCanvasLimit(
+              size.width,
+              size.height,
+              Math.min(dpi / 72, MAX_IMAGE_SIDE / Math.max(size.width, size.height)),
+            );
             const viewport = page.getViewport({ scale });
             const canvas = document.createElement('canvas');
             canvas.width = Math.max(1, Math.round(viewport.width));
@@ -152,10 +157,15 @@ export function OcrPdfPage() {
             await page.render({ canvas, viewport }).promise;
 
             const image = await recognizeCanvas(worker, canvas);
+            const pixelsPerPoint = scale * image.scale;
             const result = layOutOcrPage(
               image.page.blocks ?? [],
-              { pageNumber: pageNum, width: image.width / scale, height: image.height / scale },
-              1 / scale,
+              {
+                pageNumber: pageNum,
+                width: image.width / pixelsPerPoint,
+                height: image.height / pixelsPerPoint,
+              },
+              1 / pixelsPerPoint,
             );
             pages.push(result);
             const note = describeDoubts(result);

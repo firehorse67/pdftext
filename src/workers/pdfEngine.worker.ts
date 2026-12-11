@@ -36,7 +36,20 @@ function post(message: EngineResponse, transfer: Transferable[] = []) {
 // Engine functions never modify their input buffers. Least recently used entries are dropped
 // beyond these limits, and the page releases a buffer once it no longer holds it.
 const MAX_CACHED_BUFFERS = 4;
-const MAX_CACHED_BYTES = 768 * 1024 * 1024;
+const MAX_CACHED_BYTES = (isLowMemoryDevice() ? 192 : 768) * 1024 * 1024;
+
+/**
+ * Tablets and phones close a page that uses too much memory, so they keep fewer PDFs. Safari
+ * doesn't report device memory, and iPads say they are Macs, so Safari always counts as low
+ * memory; on a Mac, that only means a large PDF is sometimes copied across again.
+ */
+function isLowMemoryDevice(): boolean {
+  const nav = self.navigator as (Navigator & { deviceMemory?: number }) | undefined;
+  const agent = nav?.userAgent ?? '';
+  const isSafari = /Safari\//.test(agent) && !/Chrome\/|Chromium\/|Edg\//.test(agent);
+  return isSafari || /Android|iPhone|iPad|Mobile/.test(agent) || (nav?.deviceMemory ?? 8) <= 4;
+}
+
 const bufferCache = new Map<number, ArrayBuffer>();
 // Buffers being read from a File/Blob the page primed us with.
 const primingBuffers = new Map<number, Promise<ArrayBuffer>>();

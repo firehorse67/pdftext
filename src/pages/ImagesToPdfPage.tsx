@@ -14,6 +14,7 @@ import {
 import { OrganizeToolShell } from '../components/OrganizeToolShell';
 import { imagesToPdfBuffer } from '../lib/engineClient';
 import { type ImageInputItem } from '../lib/pdfSuiteEngine';
+import { fitScaleToCanvasLimit } from '../lib/canvasLimits';
 import { formatBytes, triggerBlobDownload } from '../lib/pdfThumbnails';
 
 interface QueuedImage extends ImageInputItem {
@@ -21,6 +22,26 @@ interface QueuedImage extends ImageInputItem {
   previewUrl: string;
   width: number;
   height: number;
+}
+
+/** Longest side of the small preview shown in the queue. */
+const PREVIEW_SIDE = 480;
+
+/** Draws the image at `scale` on a new white canvas. */
+function drawScaled(img: HTMLImageElement, scale: number): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round((img.naturalWidth || 800) * scale));
+  canvas.height = Math.max(1, Math.round((img.naturalHeight || 600) * scale));
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas unavailable to normalize image.');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+function previewOf(img: HTMLImageElement): string {
+  const scale = Math.min(1, PREVIEW_SIDE / Math.max(img.naturalWidth, img.naturalHeight, 1));
+  return drawScaled(img, scale).toDataURL('image/jpeg', 0.85);
 }
 
 async function normalizeImageFile(file: File): Promise<QueuedImage> {
@@ -34,30 +55,25 @@ async function normalizeImageFile(file: File): Promise<QueuedImage> {
     });
 
     if (file.type === 'image/png' || file.type === 'image/jpeg') {
+      // The original file goes into the PDF as it is; only a small preview is drawn.
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const canvas = document.createElement('canvas');
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      const ctx = canvas.getContext('2d');
-      ctx?.drawImage(img, 0, 0);
       return {
         id: `${file.name}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         name: file.name,
         bytes,
         mimeType: file.type === 'image/png' ? 'image/png' : 'image/jpeg',
-        previewUrl: canvas.toDataURL(file.type),
+        previewUrl: previewOf(img),
         width: img.naturalWidth,
         height: img.naturalHeight,
       };
     }
 
-    // Convert WebP or other browser-supported image formats to PNG cleanly.
-    const canvas = document.createElement('canvas');
-    canvas.width = img.naturalWidth || 800;
-    canvas.height = img.naturalHeight || 600;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Canvas unavailable to normalize image.');
-    ctx.drawImage(img, 0, 0);
+    // Convert WebP or other browser-supported image formats to PNG cleanly, reduced if the
+    // image is too big for a canvas.
+    const canvas = drawScaled(
+      img,
+      fitScaleToCanvasLimit(img.naturalWidth || 800, img.naturalHeight || 600, 1),
+    );
     const dataUrl = canvas.toDataURL('image/png');
     const base64 = dataUrl.split(',')[1] ?? '';
     const bin = atob(base64);
@@ -69,7 +85,7 @@ async function normalizeImageFile(file: File): Promise<QueuedImage> {
       name: file.name,
       bytes,
       mimeType: 'image/png',
-      previewUrl: dataUrl,
+      previewUrl: previewOf(img),
       width: canvas.width,
       height: canvas.height,
     };

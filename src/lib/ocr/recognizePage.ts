@@ -1,15 +1,32 @@
 /** Runs Tesseract on a page image, straightening and turning the page first if needed. */
 import type { Page, PSM, Worker } from 'tesseract.js';
+import { fitScaleToCanvasLimit } from '../canvasLimits';
 import { measureTilt } from './skew';
 
 const AUTO_LAYOUT = '3' as PSM;
 const SINGLE_BLOCK = '6' as PSM;
 
-/** Returns a copy of the image turned clockwise by `degrees`, enlarged to fit, on white. */
-export function turnCanvas(source: HTMLCanvasElement, degrees: number, scale = 1) {
+/**
+ * The scale `turnCanvas` actually uses: `scale`, or less if the turned image, which is larger
+ * than the original when tilted, would otherwise be too big to draw.
+ */
+export function turnedScale(source: HTMLCanvasElement, degrees: number, scale = 1) {
   const radians = (degrees * Math.PI) / 180;
   const cos = Math.abs(Math.cos(radians));
   const sin = Math.abs(Math.sin(radians));
+  return fitScaleToCanvasLimit(
+    source.width * cos + source.height * sin,
+    source.width * sin + source.height * cos,
+    scale,
+  );
+}
+
+/** Returns a copy of the image turned clockwise by `degrees`, enlarged to fit, on white. */
+export function turnCanvas(source: HTMLCanvasElement, degrees: number, requestedScale = 1) {
+  const radians = (degrees * Math.PI) / 180;
+  const cos = Math.abs(Math.cos(radians));
+  const sin = Math.abs(Math.sin(radians));
+  const scale = turnedScale(source, degrees, requestedScale);
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round((source.width * cos + source.height * sin) * scale));
   canvas.height = Math.max(1, Math.round((source.width * sin + source.height * cos) * scale));
@@ -58,6 +75,8 @@ export interface RecognizedImage {
   /** Size of the straightened image that word positions refer to. */
   width: number;
   height: number;
+  /** Pixels in that image per pixel of the original. */
+  scale: number;
 }
 
 export async function recognizeCanvas(
@@ -66,9 +85,10 @@ export async function recognizeCanvas(
 ): Promise<RecognizedImage> {
   const read = async (turn: number, scale = 1): Promise<RecognizedImage> => {
     const angle = turn - tiltOf(source, turn);
-    const image = angle === 0 && scale === 1 ? source : turnCanvas(source, angle, scale);
+    const imageScale = turnedScale(source, angle, scale);
+    const image = angle === 0 && imageScale === 1 ? source : turnCanvas(source, angle, imageScale);
     const { data } = await worker.recognize(image, {}, { text: true, blocks: true });
-    return { page: data, width: image.width, height: image.height };
+    return { page: data, width: image.width, height: image.height, scale: imageScale };
   };
 
   await worker.setParameters({ tessedit_pageseg_mode: AUTO_LAYOUT });
