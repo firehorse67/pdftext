@@ -7,9 +7,10 @@ const CACHE_VERSION = `pdftext-offline-${BUILD_MANIFEST.version}`;
 // precache requests did not, so cached files would never match without ignoreVary.
 const MATCH_OPTIONS = { ignoreVary: true };
 const APP_SHELL = [
+  // Page addresses, not their .html files: Cloudflare redirects /index.html to /, and a
+  // redirected response can't be used to open a page.
   '/',
-  '/index.html',
-  '/pdf-notes.html',
+  '/pdf-notes',
   '/manifest.webmanifest',
   '/manifest-viewer.webmanifest',
   '/favicon.svg',
@@ -63,15 +64,16 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(event.request)
         .then((response) => {
-          const clone = response.clone();
-          caches.open(CACHE_VERSION).then((cache) => cache.put(event.request, clone));
+          // Only store real pages: when a Cloudflare Access sign-in has expired, the response
+          // is a redirect to the sign-in page, which the browser follows.
+          if (response.status === 200 && !response.redirected) {
+            const clone = response.clone();
+            caches.open(CACHE_VERSION).then((cache) => cache.put(event.request, clone));
+          }
           return response;
         })
         .catch(() =>
-          caches.match(
-            url.pathname.startsWith('/pdf-notes') ? '/pdf-notes.html' : '/index.html',
-            MATCH_OPTIONS,
-          ),
+          caches.match(url.pathname.startsWith('/pdf-notes') ? '/pdf-notes' : '/', MATCH_OPTIONS),
         ),
     );
     return;

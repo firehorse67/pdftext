@@ -1,0 +1,13 @@
+// Cloudflare Workers settings: serves the built app in dist/ as static files, with no server code.
+// Cloudflare builds it with `npm run build` and deploys it with `npx wrangler deploy`.
+{
+  "name": "pdftext",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // /pdf-notes serves pdf-notes.html, which carries the PDF Viewer manifest.
+    "html_handling": "auto-trailing-slash",
+    // Any other address, such as /ocr-pdf, opens the app, which shows the right tool.
+    "not_found_handling": "single-page-application",
+  },
+}
