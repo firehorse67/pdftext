@@ -122,6 +122,17 @@ Read the complete step-by-step guide in the **[User Manual (`docs/USER_MANUAL.md
 
 ---
 
+### Hosting on Cloudflare (iPad, Android and other devices)
+
+Tablets can't run the local server, so the app can instead be hosted on Cloudflare as static files, kept private with Cloudflare Access. PDFs still never leave the device: Cloudflare only sends the app's code. `wrangler.jsonc` and `public/_headers` hold the settings.
+
+1. **Connect the repository.** In the Cloudflare dashboard, open **Workers & Pages**, choose **Create**, then **Import a repository**, and connect GitHub. Allow access to this repository only.
+2. **Build settings.** Name the project `pdftext`. Keep the production branch as `main`, the build command as `npm run build` and the deploy command as `npx wrangler deploy`. Each merge to `main` then goes live, and other branches get their own preview addresses.
+3. **Make it private straight after the first deploy.** In the Worker's **Settings**, open **Domains & Routes** and enable **Cloudflare Access** for both the `workers.dev` address and **Preview URLs**. Then choose **Manage Cloudflare Access** and set the policy to include only your own email address. Use **One-time PIN** as the login method (it works inside an installed app), and set the session to the longest duration you are comfortable with, such as one month.
+4. **Install it.** Open `https://pdftext.<your-subdomain>.workers.dev` and sign in. On an iPad, use Safari's **Share** button, then **Add to Home Screen**; on Android, use Chrome's **Install app**. Do the same at `/pdf-notes` for PDF Viewer.
+
+Installed apps work offline once opened. When the Access session ends, the app asks you to sign in again the next time it is opened online. On an iPad, the home-screen app keeps its own sign-in, separate from Safari.
+
 ## Development & Testing
 
 ```bash

@@ -4,3 +4,6 @@ dist
 *.local
 *.tsbuildinfo
 
+
+# Cloudflare Wrangler local state
+.wrangler/
