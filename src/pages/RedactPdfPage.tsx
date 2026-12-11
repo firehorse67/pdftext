@@ -470,7 +470,7 @@ export function RedactPdfPage() {
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
                   <MousePointerClick className="h-4 w-4 text-brand" />
-                  <span>Click and drag directly over page {boxPage} to draw redaction boxes</span>
+                  <span>Drag across page {boxPage} to draw redaction boxes</span>
                 </div>
 
                 <div className="flex items-center gap-1.5">
@@ -546,7 +546,7 @@ export function RedactPdfPage() {
                               setResult(null);
                             }}
                             aria-label="Delete redaction box"
-                            className="absolute -top-2 -right-2 hidden h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold text-white shadow group-hover:flex"
+                            className="absolute -top-2 -right-2 hidden h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold text-white shadow group-hover:flex pointer-coarse:-top-3 pointer-coarse:-right-3 pointer-coarse:flex pointer-coarse:h-7 pointer-coarse:w-7 pointer-coarse:text-sm"
                           >
                             ×
                           </button>

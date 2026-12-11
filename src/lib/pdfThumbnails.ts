@@ -1,3 +1,4 @@
+import { fitScaleToCanvasLimit } from './canvasLimits';
 import { preparePdfForTools } from './pdfAccess';
 import { openPdfDocument } from './pdfWorker';
 
@@ -59,7 +60,11 @@ export async function renderPdfThumbnails(
       const page = await pdf.getPage(pageNumber);
       const baseViewport = page.getViewport({ scale: 1 });
       const targetWidth = 220;
-      const scale = Math.max(0.15, Math.min(1, targetWidth / Math.max(1, baseViewport.width)));
+      const scale = fitScaleToCanvasLimit(
+        baseViewport.width,
+        baseViewport.height,
+        Math.max(0.15, Math.min(1, targetWidth / Math.max(1, baseViewport.width))),
+      );
       const thumbViewport = page.getViewport({ scale });
 
       let dataUrl = '';
@@ -145,7 +150,11 @@ export async function renderPdfPagePreview(
     const safePage = Math.min(pdf.numPages, Math.max(1, pageNumber));
     const page = await pdf.getPage(safePage);
     const baseViewport = page.getViewport({ scale: 1 });
-    const scale = Math.max(0.4, Math.min(2.4, targetWidth / Math.max(1, baseViewport.width)));
+    const scale = fitScaleToCanvasLimit(
+      baseViewport.width,
+      baseViewport.height,
+      Math.max(0.4, Math.min(2.4, targetWidth / Math.max(1, baseViewport.width))),
+    );
     const viewport = page.getViewport({ scale });
 
     let dataUrl = '';

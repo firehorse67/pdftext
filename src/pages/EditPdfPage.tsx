@@ -1268,7 +1268,7 @@ export function EditPdfPage() {
                               deleteOp(op.id);
                             }}
                             aria-label="Remove edit item"
-                            className={`absolute -top-2 -right-2 h-4 w-4 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold text-white shadow ${
+                            className={`absolute -top-2 -right-2 h-4 w-4 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold text-white shadow pointer-coarse:-top-3 pointer-coarse:-right-3 pointer-coarse:h-7 pointer-coarse:w-7 pointer-coarse:text-sm ${
                               isSelected ? 'flex' : 'hidden group-hover:flex'
                             }`}
                           >

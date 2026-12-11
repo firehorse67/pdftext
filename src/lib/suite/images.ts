@@ -1,5 +1,6 @@
 /** PDF to images (canvas rendering, main thread only) and images to PDF. */
 import { PDFDocument } from '@cantoo/pdf-lib';
+import { fitScaleToCanvasLimit } from '../canvasLimits';
 import { openPdfDocument } from '../pdfWorker';
 import { sanitizeBaseName, toArrayBuffer } from './shared';
 
@@ -8,8 +9,11 @@ export interface PdfToImagesOptions {
   scale: number;
   jpegQuality: number;
   baseFileName?: string;
-  /** Draws on top of each rendered page, in canvas pixels, before it is encoded. */
-  paintOver?: (ctx: CanvasRenderingContext2D, pageNumber: number) => void;
+  /**
+   * Draws on top of each rendered page, in canvas pixels, before it is encoded. `scale` is the
+   * page's actual scale, which is lower than requested for a page too big to draw at full size.
+   */
+  paintOver?: (ctx: CanvasRenderingContext2D, pageNumber: number, scale: number) => void;
 }
 
 export interface RenderedPdfImage {
@@ -19,6 +23,8 @@ export interface RenderedPdfImage {
   dataUrl: string;
   width: number;
   height: number;
+  /** Image pixels per PDF point: the requested scale, or lower for a very large page. */
+  scale: number;
   mimeType: 'image/png' | 'image/jpeg';
 }
 
@@ -26,6 +32,8 @@ export interface ImageInputItem {
   name: string;
   bytes: Uint8Array;
   mimeType: 'image/png' | 'image/jpeg';
+  /** Overrides the `pixelsPerPoint` option for this image. */
+  pixelsPerPoint?: number;
 }
 
 export interface ImagesToPdfOptions {
@@ -70,7 +78,9 @@ export async function renderPdfPagesToImages(
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
       onProgress?.(pageNumber, pdf.numPages);
       const page = await pdf.getPage(pageNumber);
-      const viewport = page.getViewport({ scale: options.scale });
+      const size = page.getViewport({ scale: 1 });
+      const scale = fitScaleToCanvasLimit(size.width, size.height, options.scale);
+      const viewport = page.getViewport({ scale });
 
       const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.round(viewport.width));
@@ -95,7 +105,7 @@ export async function renderPdfPagesToImages(
           throw new Error('Unable to initialize 2D canvas context for image export.');
         }
         outputCtx.drawImage(canvas, 0, 0);
-        options.paintOver(outputCtx, pageNumber);
+        options.paintOver(outputCtx, pageNumber, scale);
       }
 
       const dataUrl =
@@ -111,6 +121,7 @@ export async function renderPdfPagesToImages(
         dataUrl,
         width: canvas.width,
         height: canvas.height,
+        scale,
         mimeType,
       });
     }
@@ -145,7 +156,7 @@ export async function imagesToPdfBuffer(
     let pageHeight: number;
 
     if (options.pageSize === 'fit') {
-      const pixelsPerPoint = options.pixelsPerPoint ?? 1;
+      const pixelsPerPoint = item.pixelsPerPoint ?? options.pixelsPerPoint ?? 1;
       pageWidth = embedded.width / pixelsPerPoint + margin * 2;
       pageHeight = embedded.height / pixelsPerPoint + margin * 2;
     } else {

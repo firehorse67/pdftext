@@ -79,12 +79,12 @@ export async function rasterizeAndCompressPdfInBrowser(
     name: img.fileName,
     bytes: img.bytes,
     mimeType: 'image/jpeg',
+    pixelsPerPoint: img.scale, // keep the original page size
   }));
   const bytes = await imagesToPdfBuffer(imageItems, {
     pageSize: 'fit',
     orientation: 'auto',
     marginPt: 0,
-    pixelsPerPoint: scale, // keep the original page size
   });
 
   if (stripMetadata) {
