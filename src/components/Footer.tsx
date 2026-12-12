@@ -40,7 +40,16 @@ export function Footer() {
           MIT licence
         </a>
         . Check important results, such as redactions, signatures and recognized text, before you
-        rely on or share them.
+        rely on or share them. For sensitive documents,{' '}
+        <a
+          href="https://github.com/firehorse67/pdftext#installation--running-locally"
+          target="_blank"
+          rel="noreferrer"
+          className="underline hover:text-slate-900"
+        >
+          install PDFtext on your own computer
+        </a>
+        .
       </p>
     </footer>
   );

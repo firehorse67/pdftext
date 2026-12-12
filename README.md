@@ -4,7 +4,7 @@
 
 Every tool runs locally in browser memory using **PDF.js**, **pdf-lib**, and **Tesseract.js (WebAssembly)** — **zero server uploads, zero cloud storage, zero tracking.**
 
-**Use it online at [pdf.goreyapps.com](https://pdf.goreyapps.com)**, or install it on your computer (below). Online or installed, your files never leave your device.
+**Use it online at [pdf.goreyapps.com](https://pdf.goreyapps.com)**, or install it on your computer (below). Online or installed, your files never leave your device. For sensitive documents, use an installed copy: it runs code you control, which changes only when you update it.
 
 ![PDFTEXT.app Screenshot](docs/screenshot.jpg)
 
