@@ -4,6 +4,8 @@
 
 Every tool runs locally in browser memory using **PDF.js**, **pdf-lib**, and **Tesseract.js (WebAssembly)** — **zero server uploads, zero cloud storage, zero tracking.**
 
+**Use it online at [pdf.goreyapps.com](https://pdf.goreyapps.com)**, or install it on your computer (below). Online or installed, your files never leave your device. For sensitive documents, use an installed copy: it runs code you control, which changes only when you update it.
+
 ![PDFTEXT.app Screenshot](docs/screenshot.jpg)
 
 ---
@@ -124,14 +126,15 @@ Read the complete step-by-step guide in the **[User Manual (`docs/USER_MANUAL.md
 
 ### Hosting on Cloudflare (iPad, Android and other devices)
 
-Tablets can't run the local server, so the app can instead be hosted on Cloudflare as static files, kept private with Cloudflare Access. PDFs still never leave the device: Cloudflare only sends the app's code. `wrangler.jsonc` and `public/_headers` hold the settings.
+The public copy at [pdf.goreyapps.com](https://pdf.goreyapps.com) is hosted on Cloudflare as static files, with no server code. PDFs still never leave the device: Cloudflare only sends the app's code. `wrangler.jsonc` and `public/_headers` hold the settings. To host your own copy:
 
 1. **Connect the repository.** In the Cloudflare dashboard, open **Workers & Pages**, choose **Create**, then **Import a repository**, and connect GitHub. Allow access to this repository only.
-2. **Build settings.** Name the project as you like, such as `pdftext`, and set the same name as `name` in `wrangler.jsonc`. Keep the production branch as `main`, the build command as `npm run build` and the deploy command as `npx wrangler deploy`. Each merge to `main` then goes live, and other branches get their own preview addresses.
-3. **Make it private straight after the first deploy.** In the Worker's **Settings**, open **Domains & Routes** and enable **Cloudflare Access** for both the `workers.dev` address and **Preview URLs**. Then choose **Manage Cloudflare Access** and set the policy to include only your own email address. Use **One-time PIN** as the login method (it works inside an installed app), and set the session to the longest duration you are comfortable with, such as one month.
-4. **Install it.** Open `https://pdftext.<your-subdomain>.workers.dev` and sign in. On an iPad, use Safari's **Share** button, then **Add to Home Screen**; on Android, use Chrome's **Install app**. Do the same at `/pdf-notes` for PDF Viewer.
+2. **Build settings.** Name the project as you like, and set the same name as `name` in `wrangler.jsonc`. Keep the production branch as `main`, the build command as `npm run build` and the deploy command as `npx wrangler deploy`. Each merge to `main` then goes live, and other branches get their own preview addresses.
+3. **Keep previews private.** In the Worker's **Access** tab, enable Cloudflare Access with the scope **Previews only**, and a policy that allows only you (such as **Cloudflare account** members). Preview addresses then ask for a sign-in, while the main site stays public. Keep previews switched on under **Domains**, so pull request previews can be opened.
+4. **Add your own address (optional).** With the domain's DNS on Cloudflare, open the Worker's **Domains** tab, choose **Add Domain** and enter a subdomain, such as `pdf.example.com`. Cloudflare creates the DNS record and certificate. Choose **Production and Preview**, so each branch also gets a private preview address, such as `my-branch.pdf.example.com`. You can then switch off both `workers.dev` addresses.
+5. **Install it.** On an iPad, open the site in Safari and use **Share**, then **Add to Home Screen**; on Android, use Chrome's **Install app**. Do the same at `/pdf-notes` for PDF Viewer. Installed apps work offline once opened.
 
-Installed apps work offline once opened. When the Access session ends, the app asks you to sign in again the next time it is opened online. On an iPad, the home-screen app keeps its own sign-in, separate from Safari.
+To make the whole site private instead, choose the scope **All traffic** in step 3. Cloudflare's one-click Access covers the `workers.dev` and preview addresses, but not addresses added in step 4, so protect those with an Access application in **Zero Trust** too, or leave them out.
 
 On tablets and phones, each result has a **Share** button beside **Download**. It opens the device's share sheet, for example to save to Files or Google Drive, AirDrop, or attach to an email. It appears only where the browser can share that kind of file, so it isn't shown on Linux desktops.
 

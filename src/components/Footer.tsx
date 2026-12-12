@@ -29,6 +29,28 @@ export function Footer() {
           </a>
         </div>
       </div>
+      <p className="mx-auto max-w-6xl px-4 pb-8 text-xs text-slate-500 sm:px-6">
+        Provided as-is, without warranty, under the{' '}
+        <a
+          href="https://github.com/firehorse67/pdftext/blob/main/LICENSE"
+          target="_blank"
+          rel="noreferrer"
+          className="underline hover:text-slate-900"
+        >
+          MIT licence
+        </a>
+        . Check important results, such as redactions, signatures and recognized text, before you
+        rely on or share them. For sensitive documents,{' '}
+        <a
+          href="https://github.com/firehorse67/pdftext#installation--running-locally"
+          target="_blank"
+          rel="noreferrer"
+          className="underline hover:text-slate-900"
+        >
+          install PDFtext on your own computer
+        </a>
+        .
+      </p>
     </footer>
   );
 }
