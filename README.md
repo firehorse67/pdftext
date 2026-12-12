@@ -4,7 +4,7 @@
 
 Every tool runs locally in browser memory using **PDF.js**, **pdf-lib**, and **Tesseract.js (WebAssembly)** — **zero server uploads, zero cloud storage, zero tracking.**
 
-**Use it online at [pdf.goreyapps.com](https://pdf.goreyapps.com)**, or install it on your computer (below). Online or installed, your files never leave your device. For sensitive documents, use an installed copy: it runs code you control, which changes only when you update it.
+**Use it online at [pdf.goreyapps.com](https://pdf.goreyapps.com)**, or install it on your computer (below). Online or installed, your files never leave your device. For sensitive documents, use an installed copy: it runs code you control, which changes only when you update it. The online copy counts visits with Google Tag Manager, which never sees your files; installed copies load nothing from the internet.
 
 ![PDFTEXT.app Screenshot](docs/screenshot.jpg)
 
@@ -126,7 +126,7 @@ Read the complete step-by-step guide in the **[User Manual (`docs/USER_MANUAL.md
 
 ### Hosting on Cloudflare (iPad, Android and other devices)
 
-The public copy at [pdf.goreyapps.com](https://pdf.goreyapps.com) is hosted on Cloudflare as static files, with no server code. PDFs still never leave the device: Cloudflare only sends the app's code. `wrangler.jsonc` and `public/_headers` hold the settings. To host your own copy:
+The public copy at [pdf.goreyapps.com](https://pdf.goreyapps.com) is hosted on Cloudflare as static files, with no server code. PDFs still never leave the device: Cloudflare only sends the app's code. On that host only, `public/analytics.js` loads Google Tag Manager (`GTM-T686C64L`) for visit statistics, and the Content Security Policy allows Google Tag Manager and Analytics; anywhere else the script does nothing. `wrangler.jsonc` and `public/_headers` hold the settings. To host your own copy:
 
 1. **Connect the repository.** In the Cloudflare dashboard, open **Workers & Pages**, choose **Create**, then **Import a repository**, and connect GitHub. Allow access to this repository only.
 2. **Build settings.** Name the project as you like, and set the same name as `name` in `wrangler.jsonc`. Keep the production branch as `main`, the build command as `npm run build` and the deploy command as `npx wrangler deploy`. Each merge to `main` then goes live, and other branches get their own preview addresses.

@@ -46,13 +46,17 @@ function precacheManifestPlugin(): Plugin {
 // Content Security Policy for production builds (the dev server needs inline scripts for HMR).
 // Everything, including OCR, loads from the app's own origin. Inline scripts in index.html (the
 // PDF Viewer manifest switch) are allowed by hash, so editing one updates the policy automatically.
+// The one outside host: on pdf.goreyapps.com, public/analytics.js loads Google Tag Manager for
+// visit statistics, so scripts, requests and images may also reach Tag Manager and Analytics.
+const GOOGLE_TAG_MANAGER = 'https://*.googletagmanager.com';
+const GOOGLE_ANALYTICS = 'https://*.google-analytics.com https://*.analytics.google.com';
 function buildContentSecurityPolicy(inlineScriptHashes: string[]): string {
   return [
     "default-src 'self'",
-    `script-src 'self' ${inlineScriptHashes.join(' ')} 'wasm-unsafe-eval'`,
+    `script-src 'self' ${inlineScriptHashes.join(' ')} 'wasm-unsafe-eval' ${GOOGLE_TAG_MANAGER}`,
     "worker-src 'self' blob:",
-    "connect-src 'self' blob: data:",
-    "img-src 'self' data: blob:",
+    `connect-src 'self' blob: data: ${GOOGLE_ANALYTICS} ${GOOGLE_TAG_MANAGER}`,
+    `img-src 'self' data: blob: https://*.google-analytics.com ${GOOGLE_TAG_MANAGER}`,
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self' data:",
     "object-src 'none'",
