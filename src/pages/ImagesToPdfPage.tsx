@@ -16,6 +16,7 @@ import { imagesToPdfBuffer } from '../lib/engineClient';
 import { type ImageInputItem } from '../lib/pdfSuiteEngine';
 import { fitScaleToCanvasLimit } from '../lib/canvasLimits';
 import { formatBytes, triggerBlobDownload } from '../lib/pdfThumbnails';
+import { ShareButton } from '../components/ShareButton';
 
 interface QueuedImage extends ImageInputItem {
   id: string;
@@ -376,14 +377,20 @@ export function ImagesToPdfPage() {
                   Created {images.length}-page PDF ({formatBytes(pdfBytes.byteLength)})
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => triggerBlobDownload(pdfBytes, 'images-combined.pdf')}
-                className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover"
-              >
-                <Download className="h-3.5 w-3.5" />
-                Download PDF
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => triggerBlobDownload(pdfBytes, 'images-combined.pdf')}
+                  className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Download PDF
+                </button>
+                <ShareButton
+                  files={{ bytes: pdfBytes, fileName: 'images-combined.pdf' }}
+                  className="py-2"
+                />
+              </div>
             </div>
           )}
 

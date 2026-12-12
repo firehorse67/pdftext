@@ -26,6 +26,7 @@ import {
   type RenderedPagePreview,
 } from '../lib/pdfThumbnails';
 import { generateSamplePdfBytes } from '../lib/samplePdfGenerator';
+import { ShareButton } from '../components/ShareButton';
 
 interface LoadedDoc {
   fileName: string;
@@ -542,19 +543,28 @@ export function SignPdfPage() {
                     <CheckCircle2 className="h-4 w-4" />
                     <span>Signed PDF ready ({formatBytes(resultBytes.byteLength)})</span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      triggerBlobDownload(
-                        resultBytes,
-                        deriveOutputFileName(loadedDoc.fileName, 'signed'),
-                      )
-                    }
-                    className="mt-2.5 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-hover"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    Download Signed PDF
-                  </button>
+                  <div className="mt-2.5 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        triggerBlobDownload(
+                          resultBytes,
+                          deriveOutputFileName(loadedDoc.fileName, 'signed'),
+                        )
+                      }
+                      className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-brand px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-hover"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Download Signed PDF
+                    </button>
+                    <ShareButton
+                      files={{
+                        bytes: resultBytes,
+                        fileName: deriveOutputFileName(loadedDoc.fileName, 'signed'),
+                      }}
+                      className="py-2"
+                    />
+                  </div>
                 </div>
               )}
             </div>

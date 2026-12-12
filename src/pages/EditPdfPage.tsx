@@ -33,6 +33,7 @@ import {
   type RenderedPagePreview,
 } from '../lib/pdfThumbnails';
 import { generateSamplePdfBytes } from '../lib/samplePdfGenerator';
+import { ShareButton } from '../components/ShareButton';
 
 type ActiveEditorTool = 'replace-text' | 'add-text' | 'highlight' | 'whiteout' | 'stamp';
 
@@ -1308,20 +1309,29 @@ export function EditPdfPage() {
                   {formatBytes(resultBytes.byteLength)}).
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() =>
-                  triggerBlobDownload(
-                    resultBytes,
-                    deriveOutputFileName(loadedDoc.fileName, 'edited', 'pdf'),
-                    'application/pdf',
-                  )
-                }
-                className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover"
-              >
-                <Download className="h-4 w-4" />
-                Download Edited PDF
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    triggerBlobDownload(
+                      resultBytes,
+                      deriveOutputFileName(loadedDoc.fileName, 'edited', 'pdf'),
+                      'application/pdf',
+                    )
+                  }
+                  className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover"
+                >
+                  <Download className="h-4 w-4" />
+                  Download Edited PDF
+                </button>
+                <ShareButton
+                  size="md"
+                  files={{
+                    bytes: resultBytes,
+                    fileName: deriveOutputFileName(loadedDoc.fileName, 'edited', 'pdf'),
+                  }}
+                />
+              </div>
             </div>
           )}
         </div>

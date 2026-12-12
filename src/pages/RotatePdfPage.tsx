@@ -14,6 +14,7 @@ import {
   type PdfPageThumbnail,
 } from '../lib/pdfThumbnails';
 import { generateSamplePdfBytes } from '../lib/samplePdfGenerator';
+import { ShareButton } from '../components/ShareButton';
 
 interface LoadedRotateDoc {
   fileName: string;
@@ -309,14 +310,17 @@ export function RotatePdfPage() {
                   Saved {lastSaved.fileName} ({formatBytes(lastSaved.bytes.length)})
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => triggerBlobDownload(lastSaved.bytes, lastSaved.fileName)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-brand-dark ring-1 ring-brand-border hover:bg-slate-50"
-              >
-                <Download className="h-3.5 w-3.5" />
-                <span>Download Again</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => triggerBlobDownload(lastSaved.bytes, lastSaved.fileName)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-brand-dark ring-1 ring-brand-border hover:bg-slate-50"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Download Again</span>
+                </button>
+                <ShareButton files={{ bytes: lastSaved.bytes, fileName: lastSaved.fileName }} />
+              </div>
             </div>
           )}
         </div>

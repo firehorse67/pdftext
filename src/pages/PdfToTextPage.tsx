@@ -43,6 +43,7 @@ import {
   type TextExtractionStats,
 } from '../lib/pdfToTextEngine';
 import { generateSamplePdfBytes } from '../lib/samplePdfGenerator';
+import { ShareButton } from '../components/ShareButton';
 
 interface LoadedDocument {
   id: string;
@@ -974,6 +975,14 @@ export function PdfToTextPage() {
                         <Download className="h-3.5 w-3.5" />
                         <span>Download .{ext}</span>
                       </button>
+                      <ShareButton
+                        disabled={!displayedText}
+                        files={{
+                          bytes: () => new TextEncoder().encode(displayedText),
+                          fileName: `${activeDoc?.fileName.replace(/\.pdf$/i, '') || 'extracted-text'}.${ext}`,
+                          mimeType: 'text/plain',
+                        }}
+                      />
                     </div>
                   </div>
 

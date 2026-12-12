@@ -209,6 +209,7 @@ Designed specifically to convert lengthy reports, agendas, manuals, and policy P
 
 ## 5. Tips & Troubleshooting
 
+- **Saving on an iPad or Android tablet:** use the **Share** button beside **Download**, then choose **Save to Files**, Google Drive, AirDrop, Mail or another app. **PDF to Images** and **Split** have **Share All**, which sends every page or part at once. Text from PDF to Text and OCR is shared as a plain-text file, keeping its `.md` or `.txt` name. The button only appears where the browser can share files, so it isn't shown on Linux desktops.
 - **Large Documents (400+ pages / 60+ MB)**: Extraction runs incrementally page-by-page with a live progress bar so browser memory stays responsive. Unchecking unused options or filtering **Page Range** re-formats the already-extracted layout instantaneously without re-parsing the PDF binary.
 - **Line Wraps & Multi-Column Tables**: In **PDF to Plain Text**, toggling **Wiki Markdown (.md)** automatically formats multi-column layouts into aligned Markdown tables. For messy repeating sub-headers across table pages, enable **Strip repeated mid-page banners** and click any auto-detected banner chip to add it to **Custom phrases to strip**.
 - **Refreshing After Updates**: Because PDFTEXT.app registers an offline PWA Service Worker (`/sw.js`), press **`Ctrl+Shift+R`** (`Cmd+Shift+R` on macOS) once after rebuilding `npm run build` so the browser activates the latest cached bundle.

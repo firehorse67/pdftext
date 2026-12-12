@@ -10,6 +10,7 @@ import {
   triggerBlobDownload,
 } from '../lib/pdfThumbnails';
 import { generateSamplePdfBytes } from '../lib/samplePdfGenerator';
+import { ShareButton } from '../components/ShareButton';
 
 type CompressionPreset = 'lossless' | 'balanced' | 'maximum';
 
@@ -262,19 +263,28 @@ export function CompressPdfPage() {
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    triggerBlobDownload(
-                      result.bytes,
-                      deriveOutputFileName(loadedDoc.fileName, 'compressed'),
-                    )
-                  }
-                  className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover"
-                >
-                  <Download className="h-4 w-4" />
-                  Download Compressed PDF
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      triggerBlobDownload(
+                        result.bytes,
+                        deriveOutputFileName(loadedDoc.fileName, 'compressed'),
+                      )
+                    }
+                    className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover"
+                  >
+                    <Download className="h-4 w-4" />
+                    Download Compressed PDF
+                  </button>
+                  <ShareButton
+                    size="md"
+                    files={{
+                      bytes: result.bytes,
+                      fileName: deriveOutputFileName(loadedDoc.fileName, 'compressed'),
+                    }}
+                  />
+                </div>
               </div>
             </div>
           )}
