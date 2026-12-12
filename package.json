@@ -16,7 +16,7 @@
   "dependencies": {
     "@cantoo/fontkit": "^2.0.12",
     "@cantoo/pdf-lib": "^2.11.1",
-    "lucide-react": "^1.89.0",
+    "lucide-react": "^1.90.0",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",

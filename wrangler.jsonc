@@ -1,7 +1,8 @@
 // Cloudflare Workers settings: serves the built app in dist/ as static files, with no server code.
 // Cloudflare builds it with `npm run build` and deploys it with `npx wrangler deploy`.
 {
-  "name": "pdftext",
+  // Must match the Worker's name in Cloudflare, or every build warns and overrides it.
+  "name": "pdftools",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist",
