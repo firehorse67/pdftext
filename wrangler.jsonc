@@ -10,4 +10,7 @@
     // Any other address, such as /ocr-pdf, opens the app, which shows the right tool.
     "not_found_handling": "single-page-application",
   },
+  // Lets Cloudflare build a private preview of each pull request (`wrangler preview`). It can
+  // stay empty: the settings above apply to previews too.
+  "previews": {},
 }

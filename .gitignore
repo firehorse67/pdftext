@@ -7,3 +7,21 @@ dist
 
 # Cloudflare Wrangler local state
 .wrangler/
+
+# Local settings and secrets: never commit these
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+*.pem
+*.key
+.claude/settings.local.json
+.vscode/
+.idea/
+
+# Logs, test coverage and debugging files
+*.log
+npm-debug.log*
+coverage/
+*.heapsnapshot
