@@ -19,6 +19,9 @@ export function Footer() {
           <Link to="/pdf-to-text" className="font-medium text-brand-dark hover:text-brand">
             PDF to Plain Text
           </Link>
+          <a href="https://goreyapps.com/" className="hover:text-slate-900">
+            Gorey Apps
+          </a>
           <a
             href="https://github.com/firehorse67/pdftext"
             target="_blank"
