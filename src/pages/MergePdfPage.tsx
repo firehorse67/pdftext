@@ -16,6 +16,7 @@ import { preparePdfForTools } from '../lib/pdfAccess';
 import { getPdfPageCount, mergePdfBuffers } from '../lib/engineClient';
 import { formatBytes, triggerBlobDownload } from '../lib/pdfThumbnails';
 import { generateSamplePdfBytes } from '../lib/samplePdfGenerator';
+import { ShareButton } from '../components/ShareButton';
 
 interface MergeQueueItem {
   id: string;
@@ -370,16 +371,21 @@ export function MergePdfPage() {
                   {formatBytes(lastMergedResult.bytes.length)})
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() =>
-                  triggerBlobDownload(lastMergedResult.bytes, lastMergedResult.fileName)
-                }
-                className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-brand-dark ring-1 ring-brand-border hover:bg-slate-50"
-              >
-                <Download className="h-3.5 w-3.5" />
-                <span>Download Again</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    triggerBlobDownload(lastMergedResult.bytes, lastMergedResult.fileName)
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-brand-dark ring-1 ring-brand-border hover:bg-slate-50"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Download Again</span>
+                </button>
+                <ShareButton
+                  files={{ bytes: lastMergedResult.bytes, fileName: lastMergedResult.fileName }}
+                />
+              </div>
             </div>
           )}
         </div>

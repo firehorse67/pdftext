@@ -6,6 +6,7 @@ import { buildZipArchive } from '../lib/pdfOrganizeEngine';
 import { renderPdfPagesToImages, type RenderedPdfImage } from '../lib/pdfSuiteEngine';
 import { formatBytes, readSinglePdfFile, triggerBlobDownload } from '../lib/pdfThumbnails';
 import { generateSamplePdfBytes } from '../lib/samplePdfGenerator';
+import { ShareButton } from '../components/ShareButton';
 
 interface LoadedDoc {
   fileName: string;
@@ -241,14 +242,25 @@ export function PdfToImagesPage() {
                 <div className="text-xs font-bold text-brand-dark">
                   Exported {images.length} {format.toUpperCase()} images ready for download.
                 </div>
-                <button
-                  type="button"
-                  onClick={handleDownloadZip}
-                  className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover"
-                >
-                  <Archive className="h-3.5 w-3.5" />
-                  Download All as .ZIP
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleDownloadZip}
+                    className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover"
+                  >
+                    <Archive className="h-3.5 w-3.5" />
+                    Download All as .ZIP
+                  </button>
+                  <ShareButton
+                    label="Share All"
+                    files={images.map((img) => ({
+                      bytes: img.bytes,
+                      fileName: img.fileName,
+                      mimeType: img.mimeType,
+                    }))}
+                    className="py-2"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">

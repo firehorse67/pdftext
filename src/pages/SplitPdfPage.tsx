@@ -21,6 +21,7 @@ import {
   type PdfPageThumbnail,
 } from '../lib/pdfThumbnails';
 import { generateSamplePdfBytes } from '../lib/samplePdfGenerator';
+import { ShareButton } from '../components/ShareButton';
 
 interface LoadedSplitDoc {
   fileName: string;
@@ -325,16 +326,24 @@ export function SplitPdfPage() {
                   </span>
                 </div>
 
-                {outputs.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={handleDownloadZip}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-brand-hover"
-                  >
-                    <Archive className="h-3.5 w-3.5" />
-                    <span>Download All as .zip</span>
-                  </button>
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {outputs.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={handleDownloadZip}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-brand-hover"
+                    >
+                      <Archive className="h-3.5 w-3.5" />
+                      <span>Download All as .zip</span>
+                    </button>
+                  )}
+                  {/* Shares the PDFs themselves: a zip can't be shared on Android, and on an
+                      iPad separate PDFs are easier to save to Files. */}
+                  <ShareButton
+                    label={outputs.length > 1 ? 'Share All' : 'Share'}
+                    files={outputs.map((out) => ({ bytes: out.bytes, fileName: out.fileName }))}
+                  />
+                </div>
               </div>
 
               <div className="grid gap-2 sm:grid-cols-2">

@@ -133,6 +133,8 @@ Tablets can't run the local server, so the app can instead be hosted on Cloudfla
 
 Installed apps work offline once opened. When the Access session ends, the app asks you to sign in again the next time it is opened online. On an iPad, the home-screen app keeps its own sign-in, separate from Safari.
 
+On tablets and phones, each result has a **Share** button beside **Download**. It opens the device's share sheet, for example to save to Files or Google Drive, AirDrop, or attach to an email. It appears only where the browser can share that kind of file, so it isn't shown on Linux desktops.
+
 ## Development & Testing
 
 ```bash

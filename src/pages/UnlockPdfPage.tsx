@@ -24,6 +24,7 @@ import {
   triggerBlobDownload,
 } from '../lib/pdfThumbnails';
 import { generateSamplePdfBytes } from '../lib/samplePdfGenerator';
+import { ShareButton } from '../components/ShareButton';
 
 interface LoadedUnlockDoc {
   fileName: string;
@@ -251,19 +252,28 @@ export function UnlockPdfPage() {
                   Clean unrestricted file size: {formatBytes(unlockedInfo.bytes.byteLength)}.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() =>
-                  triggerBlobDownload(
-                    unlockedInfo.bytes,
-                    deriveOutputFileName(loadedDoc.fileName, 'unlocked'),
-                  )
-                }
-                className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover"
-              >
-                <Download className="h-4 w-4" />
-                Download Unlocked PDF
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    triggerBlobDownload(
+                      unlockedInfo.bytes,
+                      deriveOutputFileName(loadedDoc.fileName, 'unlocked'),
+                    )
+                  }
+                  className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover"
+                >
+                  <Download className="h-4 w-4" />
+                  Download Unlocked PDF
+                </button>
+                <ShareButton
+                  size="md"
+                  files={{
+                    bytes: unlockedInfo.bytes,
+                    fileName: deriveOutputFileName(loadedDoc.fileName, 'unlocked'),
+                  }}
+                />
+              </div>
             </div>
           )}
 

@@ -37,6 +37,7 @@ import {
 } from '../lib/pdfThumbnails';
 import { generateSamplePdfBytes } from '../lib/samplePdfGenerator';
 import { useUnsavedWarning } from '../lib/useUnsavedWarning';
+import { ShareButton } from '../components/ShareButton';
 
 type ViewerMode = 'read' | 'add-note';
 type LayoutMode = 'single' | 'continuous';
@@ -1104,21 +1105,30 @@ export function PdfNotesPage() {
                   Master PDF Editor).
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  triggerBlobDownload(
-                    resultBytes,
-                    deriveOutputFileName(loadedDoc.fileName, 'annotated', 'pdf'),
-                    'application/pdf',
-                  );
-                  setHasUnsavedNotes(false);
-                }}
-                className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover"
-              >
-                <Download className="h-4 w-4" />
-                Download Annotated PDF
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerBlobDownload(
+                      resultBytes,
+                      deriveOutputFileName(loadedDoc.fileName, 'annotated', 'pdf'),
+                      'application/pdf',
+                    );
+                    setHasUnsavedNotes(false);
+                  }}
+                  className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover"
+                >
+                  <Download className="h-4 w-4" />
+                  Download Annotated PDF
+                </button>
+                <ShareButton
+                  size="md"
+                  files={{
+                    bytes: resultBytes,
+                    fileName: deriveOutputFileName(loadedDoc.fileName, 'annotated', 'pdf'),
+                  }}
+                />
+              </div>
             </div>
           )}
         </div>

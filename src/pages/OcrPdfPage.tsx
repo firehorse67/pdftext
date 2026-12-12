@@ -20,6 +20,7 @@ import {
 import { fitScaleToCanvasLimit } from '../lib/canvasLimits';
 import { openPdfDocument } from '../lib/pdfWorker';
 import { generateSamplePdfBytes } from '../lib/samplePdfGenerator';
+import { ShareButton } from '../components/ShareButton';
 
 interface LoadedOcrDoc {
   fileName: string;
@@ -456,6 +457,14 @@ export function OcrPdfPage() {
                     <Download className="h-3.5 w-3.5" />
                     Download .{outputFormat}
                   </button>
+                  <ShareButton
+                    files={{
+                      bytes: () => new TextEncoder().encode(ocrText),
+                      fileName: deriveOutputFileName(loadedDoc.fileName, 'ocr', outputFormat),
+                      mimeType: 'text/plain',
+                    }}
+                    className="py-2"
+                  />
                 </div>
               </div>
 

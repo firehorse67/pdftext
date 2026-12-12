@@ -15,6 +15,7 @@ import {
   triggerBlobDownload,
 } from '../lib/pdfThumbnails';
 import { generateSamplePdfBytes } from '../lib/samplePdfGenerator';
+import { ShareButton } from '../components/ShareButton';
 
 interface LoadedDoc {
   fileName: string;
@@ -296,19 +297,28 @@ export function RemoveWatermarkPdfPage() {
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={() =>
-                  triggerBlobDownload(
-                    result.bytes,
-                    deriveOutputFileName(loadedDoc.fileName, 'cleaned'),
-                  )
-                }
-                className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover"
-              >
-                <Download className="h-4 w-4" />
-                Download Clean PDF
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    triggerBlobDownload(
+                      result.bytes,
+                      deriveOutputFileName(loadedDoc.fileName, 'cleaned'),
+                    )
+                  }
+                  className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover"
+                >
+                  <Download className="h-4 w-4" />
+                  Download Clean PDF
+                </button>
+                <ShareButton
+                  size="md"
+                  files={{
+                    bytes: result.bytes,
+                    fileName: deriveOutputFileName(loadedDoc.fileName, 'cleaned'),
+                  }}
+                />
+              </div>
             </div>
           )}
         </div>
