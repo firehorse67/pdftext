@@ -4,6 +4,11 @@
   // Must match the Worker's name in Cloudflare, or every build warns and overrides it.
   "name": "pdftools",
   "compatibility_date": "2026-12-01",
+  // Keep the workers.dev address off: the app is served only from its own domain. Wrangler
+  // turns it back on with every deploy unless this says otherwise.
+  "workers_dev": false,
+  // Keep preview addresses for each version (they default to off). Access keeps them private.
+  "preview_urls": true,
   "assets": {
     "directory": "./dist",
     // /pdf-notes serves pdf-notes.html, which carries the PDF Viewer manifest.
