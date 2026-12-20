@@ -138,11 +138,7 @@ export function PdfNotesPage() {
   }, [defaultAuthor]);
 
   useEffect(() => {
-    const prevTitle = document.title;
     document.title = viewerTitle(loadedDoc?.fileName, analyticsLoaded());
-    return () => {
-      document.title = prevTitle;
-    };
   }, [loadedDoc]);
 
   const loadBuffer = useCallback(async (fileName: string, buffer: ArrayBuffer) => {
