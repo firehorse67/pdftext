@@ -11,9 +11,9 @@
   "preview_urls": true,
   "assets": {
     "directory": "./dist",
-    // /pdf-notes serves pdf-notes.html, which carries the PDF Viewer manifest.
+    // /merge-pdf serves merge-pdf.html, which carries that tool's title and link preview.
     "html_handling": "auto-trailing-slash",
-    // Any other address, such as /ocr-pdf, opens the app, which shows the right tool.
+    // Any other address opens the app, which says the tool wasn't found.
     "not_found_handling": "single-page-application",
   },
   // Lets Cloudflare build a private preview of each pull request (`wrangler preview`). It can

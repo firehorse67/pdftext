@@ -1,10 +1,11 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { Loader2 } from 'lucide-react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { Footer } from './components/Footer';
 import { Navbar } from './components/Navbar';
 import { PasswordPromptHost } from './components/PasswordPromptHost';
 import { RouteErrorBoundary } from './components/RouteErrorBoundary';
+import { pageMeta } from './data/pageMeta';
 import { HomePage } from './pages/HomePage';
 
 const PdfToTextPage = lazy(() =>
@@ -67,6 +68,9 @@ const ToolPlaceholderPage = lazy(() =>
 
 function RoutedPages() {
   const location = useLocation();
+  useEffect(() => {
+    document.title = pageMeta(location.pathname).title;
+  }, [location.pathname]);
   return (
     <RouteErrorBoundary resetKey={location.pathname}>
       <Suspense

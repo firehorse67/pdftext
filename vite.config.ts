@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { ALL_PAGES, applyPageMeta } from './src/data/pageMeta';
 
 /**
  * Injects the list of built assets into dist/sw.js so the service worker precaches every
@@ -169,15 +170,17 @@ function lazyAssetsPlugin(): Plugin {
 }
 
 /**
- * Writes dist/pdf-notes.html: index.html with the PDF Viewer manifest, icons and title written
- * into the markup, which the server returns for /pdf-notes. Chrome reads the manifest link
+ * Writes a copy of index.html for each tool (dist/merge-pdf.html is served at /merge-pdf) with its
+ * own title, description and link-preview tags: see src/data/pageMeta.ts.
+ *
+ * dist/pdf-notes.html also gets the PDF Viewer manifest and icons. Chrome reads the manifest link
  * when it installs an app, and swapping it in JavaScript (the inline script in index.html,
  * kept for the dev server) loses the race on Windows, so PDF Viewer got installed with
  * PDFtext's name and icon. The inline script is unchanged, so its CSP hash still matches.
  */
-function viewerPagePlugin(): Plugin {
+function toolPagesPlugin(): Plugin {
   let outDir = 'dist';
-  const swaps: Array<[string, string]> = [
+  const viewerSwaps: Array<[string, string]> = [
     ['href="/manifest.webmanifest"', 'href="/manifest-viewer.webmanifest"'],
     [
       'rel="icon" type="image/svg+xml" href="/favicon.svg"',
@@ -189,19 +192,24 @@ function viewerPagePlugin(): Plugin {
     ],
   ];
   return {
-    name: 'pdftext-viewer-page',
+    name: 'pdftext-tool-pages',
     apply: 'build',
     configResolved(config) {
       outDir = resolve(config.root, config.build.outDir);
     },
     closeBundle() {
-      let html = readFileSync(join(outDir, 'index.html'), 'utf8');
-      for (const [from, to] of swaps) {
-        if (!html.includes(from)) throw new Error(`index.html no longer contains ${from}`);
-        html = html.replace(from, to);
+      const index = readFileSync(join(outDir, 'index.html'), 'utf8');
+      for (const page of ALL_PAGES) {
+        let html = applyPageMeta(index, page);
+        if (page.path === '/pdf-notes') {
+          for (const [from, to] of viewerSwaps) {
+            if (!html.includes(from)) throw new Error(`index.html no longer contains ${from}`);
+            html = html.replace(from, to);
+          }
+        }
+        const file = page.path === '/' ? 'index' : page.path.slice(1);
+        writeFileSync(join(outDir, `${file}.html`), html);
       }
-      html = html.replace(/<title>[^<]*<\/title>/, '<title>PDF Viewer</title>');
-      writeFileSync(join(outDir, 'pdf-notes.html'), html);
     },
   };
 }
@@ -213,7 +221,7 @@ export default defineConfig({
     lazyAssetsPlugin(),
     contentSecurityPolicyPlugin(),
     precacheManifestPlugin(),
-    viewerPagePlugin(),
+    toolPagesPlugin(),
   ],
   optimizeDeps: {
     exclude: ['pdfjs-dist'],
