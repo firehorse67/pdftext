@@ -37,6 +37,7 @@ import {
 } from '../lib/pdfThumbnails';
 import { generateSamplePdfBytes } from '../lib/samplePdfGenerator';
 import { useUnsavedWarning } from '../lib/useUnsavedWarning';
+import { analyticsLoaded, viewerTitle } from '../lib/viewerTitle';
 import { ShareButton } from '../components/ShareButton';
 
 type ViewerMode = 'read' | 'add-note';
@@ -138,7 +139,7 @@ export function PdfNotesPage() {
 
   useEffect(() => {
     const prevTitle = document.title;
-    document.title = loadedDoc ? `${loadedDoc.fileName} — PDF Viewer` : 'PDF Viewer';
+    document.title = viewerTitle(loadedDoc?.fileName, analyticsLoaded());
     return () => {
       document.title = prevTitle;
     };
