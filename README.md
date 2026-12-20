@@ -2,9 +2,9 @@
 
 **Privacy-first, 100% browser-based PDF tools** with a flagship **PDF to Plain Text & Wiki Markdown** reconstruction engine built for searchable archives, personal wikis, and AI assistants.
 
-Every tool runs locally in browser memory using **PDF.js**, **pdf-lib**, and **Tesseract.js (WebAssembly)** — **zero server uploads, zero cloud storage, zero tracking.**
+Every tool runs locally in browser memory using **PDF.js**, **pdf-lib**, and **Tesseract.js (WebAssembly)** — **zero server uploads, zero cloud storage.**
 
-**Use it online at [pdf.goreyapps.com](https://pdf.goreyapps.com)**, or install it on your computer (below). Online or installed, your files never leave your device. For sensitive documents, use an installed copy: it runs code you control, which changes only when you update it. The online copy counts visits with Google Tag Manager, which never sees your files; installed copies load nothing from the internet.
+**Use it online at [pdf.goreyapps.com](https://pdf.goreyapps.com)**, or install it on your computer (below). Online or installed, your files never leave your device. For sensitive documents, use an installed copy: it runs code you control, which changes only when you update it. The online copy counts visits with Google Analytics (through Google Tag Manager), which isn't sent your files or their names; copies you run yourself load nothing from the internet.
 
 ![PDFTEXT.app Screenshot](docs/screenshot.jpg)
 
